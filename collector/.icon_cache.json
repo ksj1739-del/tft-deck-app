@@ -1997,6 +1997,15 @@
   "sha1": "739512ea7d3746bceb86dbd85dbb1bb62c23f7ce",
   "srcSha1": "d33de9063f1fcf70e0d6b03bab7b0c715e3fc7ff"
  },
+ "assets/maps/tft/icons/augments/hexcore/pandora2.png": {
+  "enc": "webp-q80-m6",
+  "etag": "\"69642cf8-2156\"",
+  "file": "e6e632bc4850.webp",
+  "lastModified": "Sun, 11 Jan 2026 23:06:32 GMT",
+  "px": 64,
+  "sha1": "4a0dc504b32c81c7c1d5661f65e8d2f41b0f7e36",
+  "srcSha1": "c85267af7ae3903644b90b6dc1f518be4a0d201a"
+ },
  "assets/maps/tft/icons/augments/hexcore/pandora3.png": {
   "enc": "webp-q80-m6",
   "etag": "\"69642ba7-269e\"",

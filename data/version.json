@@ -1,14 +1,14 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "a4b37335ba4a6172",
-  "deckCount": 41,
-  "editorialCount": 34,
-  "generatedAt": "2026-10-22T22:56:45Z",
+  "contentHash": "80b5aa3e72cbbf65",
+  "deckCount": 73,
+  "editorialCount": 36,
+  "generatedAt": "2026-10-26T23:32:16Z",
   "globalOnlyCount": 0,
-  "metaCompCount": 11,
+  "metaCompCount": 60,
   "metatftClusterId": 426,
   "metatftSet": "TFTSet18",
-  "onlyInChinaCount": 30,
+  "onlyInChinaCount": 13,
   "patch": "16.21",
   "patchGlobal": "18.5",
   "qqBuild": "16.21.829.9102",
@@ -30,10 +30,9 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-10-22",
-  "teamCodeCount": 41,
+  "statDate": "2026-10-26",
+  "teamCodeCount": 73,
   "untranslatedIds": [
-    "DA_18_FloraFatalisAugmentPlus",
-    "DA_PandorasItemsII"
+    "DA_18_FloraFatalisAugmentPlus"
   ]
 }
