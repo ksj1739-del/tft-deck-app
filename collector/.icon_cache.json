@@ -3347,15 +3347,6 @@
   "sha1": "e63f3ae26b9063c1093b115cdc4524f445d833c9",
   "srcSha1": "8ab604aacccceb1c4d8e4f0970b79d18db413473"
  },
- "https://cdn.metatft.com/file/metatft/champions/tft19_bongos.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"c49ffc709b3a73e9ebdc739c512d5b0e\"",
-  "file": "29e19c1c93f5.webp",
-  "lastModified": "Wed, 18 Nov 2026 11:11:42 GMT",
-  "px": 128,
-  "sha1": "1aeec152710b1ba84b6d64f2552464be65b7723c",
-  "srcSha1": "e5416d4639cf8b6d18844b36e30721bf5add0d07"
- },
  "https://cdn.metatft.com/file/metatft/champions/tft19_demonvision_infernalidol.png": {
   "enc": "webp-q80-m6",
   "etag": "\"b960cc2452a8cedb3538282acf333ac0\"",
@@ -3364,15 +3355,6 @@
   "px": 128,
   "sha1": "a37e5173034ddfc23b648ea39a0d6c524f9a752c",
   "srcSha1": "c4eebaf5b885e3f3da013ad02efd1b584d39b302"
- },
- "https://cdn.metatft.com/file/metatft/champions/tft19_panflute.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"d687235aaec852011ca819e6ce5f41e7\"",
-  "file": "28ad3c857c8d.webp",
-  "lastModified": "Wed, 18 Nov 2026 11:11:50 GMT",
-  "px": 128,
-  "sha1": "808f2ec8109c4a0e57d6bd5e5702e35aa38c2691",
-  "srcSha1": "1a81301bdc31ba185d455f5098040c0aeef8362a"
  },
  "https://cdn.metatft.com/file/metatft/champions/tft19_seraphine.png": {
   "enc": "webp-q80-m6",
