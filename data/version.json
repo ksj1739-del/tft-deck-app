@@ -1,21 +1,31 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "80b5aa3e72cbbf65",
-  "deckCount": 73,
-  "editorialCount": 36,
-  "generatedAt": "2026-10-26T23:32:16Z",
+  "contentHash": "0a59fa21f283113f",
+  "deckCount": 69,
+  "dictionarySource": {
+    "names": "metatft",
+    "teamPlanner": "metatft"
+  },
+  "editorialCount": 27,
+  "generatedAt": "2026-12-04T13:28:11Z",
   "globalOnlyCount": 0,
-  "metaCompCount": 60,
-  "metatftClusterId": 426,
-  "metatftSet": "TFTSet18",
-  "onlyInChinaCount": 13,
-  "patch": "16.21",
-  "patchGlobal": "18.5",
-  "qqBuild": "16.21.829.9102",
-  "qqPatchStart": "2026-10-22T07:00:00+08:00",
+  "metaCompCount": 63,
+  "metatftClusterId": 430,
+  "metatftSet": "TFTSet19",
+  "onlyInChinaCount": 6,
+  "patch": "19.1",
+  "patchGlobal": "19.1",
+  "qqBuild": "19.1.6072346",
+  "qqPatchStart": "2026-12-03T04:00:00+08:00",
   "schemaVersion": 2,
-  "set": "s18",
-  "setNumber": 18,
+  "set": "s19",
+  "setNumber": 19,
+  "setSources": {
+    "chosen": "s19",
+    "metatft": "s19",
+    "registry": "s18",
+    "versionconfig": "s19"
+  },
   "sources": {
     "lolqq": "ok",
     "lolqqDatasearch": "ok",
@@ -25,14 +35,16 @@
     "metatft": "ok",
     "metatftBuckets": "ok",
     "metatftStats": "ok",
-    "modeRegistry": "ok",
+    "modeRegistry": "stale",
     "namesEn": "ok",
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-10-26",
-  "teamCodeCount": 73,
+  "statDate": "2026-12-04",
+  "teamCodeCount": 69,
   "untranslatedIds": [
-    "DA_18_FloraFatalisAugmentPlus"
+    "DA_BlindBoxIIPlus",
+    "DA_GainGoldPlus",
+    "DA_Rakan19_Clone"
   ]
 }

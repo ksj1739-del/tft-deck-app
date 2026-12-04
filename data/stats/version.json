@@ -1,18 +1,18 @@
 {
-  "contentHash": "2aeccd3b95f62909",
+  "contentHash": "3eb93d19d7ac8473",
   "files": {
-    "augments": "d573dd4b35ed6f86",
-    "champions": "54349a13923b7c35",
-    "items": "3cde2cf514fc9375",
-    "traits": "37d16cfe3fd47dcf"
+    "augments": "21b339d9dbb79cec",
+    "champions": "7a9e68bf8ae61b8a",
+    "items": "ee71b8dd0c71881e",
+    "traits": "906e48be73ca8188"
   },
-  "generatedAt": "2026-10-26T23:35:53Z",
-  "patch": "16.21",
-  "patchGlobal": "18.5b",
-  "qqBuild": "16.21.829.9102",
+  "generatedAt": "2026-12-04T13:21:42Z",
+  "patch": "19.1",
+  "patchGlobal": "19.1b",
+  "qqBuild": "19.1.6072346",
   "schemaVersion": 1,
-  "set": "s18",
-  "setNumber": 18,
+  "set": "s19",
+  "setNumber": 19,
   "sources": {
     "augmentsTiers": "ok",
     "decksJson": "ok",
@@ -20,8 +20,8 @@
     "lolqqStatic": "ok",
     "metatftDetail": "ok",
     "metatftLookup": "ok",
-    "metatftStats": "ok",
+    "metatftStats": "missing",
     "namesKo": "ok"
   },
-  "statDate": "2026-10-26"
+  "statDate": "2026-12-03"
 }
