@@ -162,6 +162,42 @@ def fetch_text(url, tries=3):
     return fetch(url, tries=tries)
 
 
+_LIVE_ICONS = {}
+
+
+def url_alive(url):
+    """그림 주소가 실제로 열리나(HEAD, 안 되면 1바이트 GET). 한 번 본 주소는 기억한다."""
+    if url in _LIVE_ICONS:
+        return _LIVE_ICONS[url]
+    alive = False
+    for method, headers in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        try:
+            req = urllib.request.Request(url, method=method, headers=dict(headers, **{"User-Agent": UA}))
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                alive = 200 <= resp.status < 300
+                break
+        except urllib.error.HTTPError as exc:
+            if exc.code != 405:
+                break
+        except Exception:  # noqa: BLE001 — 열리지 않는 주소로 본다
+            break
+    _LIVE_ICONS[url] = alive
+    return alive
+
+
+def first_live_icon(candidates):
+    """
+    소환물 그림 후보(앞이 우선) 가운데 실제로 열리는 첫 주소. CDragon 상대 경로는 확인하지 않고 그대로 쓴다.
+    하나도 열리지 않으면 None — 앱은 첫 글자 자리표시를 그린다(죽은 주소를 넘겨 봐야 요청만 늘어난다).
+    """
+    for candidate in candidates:
+        if not candidate:
+            continue
+        if not str(candidate).startswith("http") or url_alive(candidate):
+            return candidate
+    return None
+
+
 # ----------------------------------------------------------------------------
 # 사전 (CommunityDragon + lol.qq 정적 도감 + 수기 오버라이드)
 # ----------------------------------------------------------------------------
@@ -348,8 +384,10 @@ class Dictionary:
         if qq is None and alias and self.qq:
             qq = self.qq.chess_record(alias)
         lookup = self.pet_names.get(api_name) or {}
-        icon = (asset_path(over.get("icon")) or (qq or {}).get("image") or (qq or {}).get("avatar")
-                or self._metatft_icon(api_name) or lookup.get("icon"))
+        # 후보 가운데 실제로 열리는 첫 그림을 쓴다. 2026-12-04 세트 19 소환물(봉고·팬플루트·지옥의 우상)은 lol.qq
+        # originalImage 가 404 라 앱에 첫 글자('봉'·'팬')만 보였다. metatft 그림은 열린다.
+        icon = first_live_icon([asset_path(over.get("icon")), lookup.get("icon"), (qq or {}).get("image"),
+                                (qq or {}).get("avatar"), self._metatft_icon(api_name)])
         record = {
             "id": api_name,
             "name": over.get("name") or lookup.get("name") or (qq or {}).get("name_cn") or api_name,
