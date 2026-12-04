@@ -193,8 +193,8 @@ private fun HexCell(slot: BoardSlot?, assetBase: String, modifier: Modifier) {
         if (slot.icon.isNullOrBlank()) {
             InitialMark(slot.name, fontSize = 12.sp)
         }
-        // 소환물은 회색 테두리, 캐리는 밝은 테두리, 3성은 별로 구분한다. 소환물에는 별이 없다.
-        // 캐리를 파랑(primary)으로 칠하지 않는다: 파랑은 누를 수 있음·선택됨이고 3코스트 색과도 겹친다(V10).
+        // 소환물은 회색 테두리, 캐리는 굵은 코스트색 테두리, 3성은 별로 구분한다. 소환물에는 별이 없다.
+        // 캐리도 코스트색이다: 흰 테두리는 코스트를 가려 사용자가 코스트색으로 바꾸라고 했다(2026-12-04).
         if (slot.isPet) {
             Box(
                 Modifier
@@ -207,7 +207,7 @@ private fun HexCell(slot: BoardSlot?, assetBase: String, modifier: Modifier) {
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.88f)
-                    .border(CARRY_BORDER, CarryColor, HexagonShape)
+                    .border(CARRY_BORDER, costColor(slot.cost), HexagonShape)
             )
         }
         if (!slot.isPet && slot.star >= 3) {
@@ -521,12 +521,15 @@ fun UnitPortrait(
     newMark: Boolean = false,
     /** 챔피언 id. 주면 해금·영증 표시([ChampionMarkBadges])를 귀퉁이에 단다. */
     id: String? = null,
+    /** 검색으로 고른 유닛(선택됨). 파랑 테두리. */
+    highlight: Boolean = false,
 ) {
     val large = size >= 36.dp
     val shape = RoundedCornerShape(if (large) 6.dp else 4.dp)
+    // 캐리도 코스트색(굵기로만 구분) — 흰 테두리는 코스트를 가려 사용자가 바꾸라고 했다(2026-12-04).
     val borderColor = when {
         pet -> FloaColors.Outline
-        carry -> CarryColor
+        highlight -> MaterialTheme.colorScheme.primary
         else -> costColor(cost)
     }
     val url = iconUrl(assetBase, icon)
@@ -553,7 +556,7 @@ fun UnitPortrait(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(shape)
-                .border(if (carry && !pet) CARRY_BORDER else 1.dp, borderColor, shape),
+                .border(if ((carry || highlight) && !pet) CARRY_BORDER else 1.dp, borderColor, shape),
         )
         if (showStar && !pet && star >= 3) {
             ThreeStarMark(if (large) 8.sp else 6.sp, Modifier.offset(y = (-3).dp))
@@ -671,9 +674,10 @@ fun UnitGrid(
                     assetBase = assetBase,
                     size = COMPACT_FACE,
                     star = unit.star,
-                    carry = unit.carry || unit.name == highlightUnit,
+                    carry = unit.carry,
                     pet = unit.isPet,
                     id = unit.id,
+                    highlight = unit.name == highlightUnit,
                 )
             }
         }
@@ -712,11 +716,10 @@ private fun UnitCell(
 ) {
     val scheme = MaterialTheme.colorScheme
     val emphasized = unit.carry || highlight
-    // 검색으로 고른 유닛(선택됨)만 파랑, 캐리는 밝은 테두리(V10).
+    // 검색으로 고른 유닛(선택됨)만 파랑, 캐리도 코스트색(굵기로 구분, 2026-12-04 사용자 요청).
     val border = when {
         unit.isPet -> scheme.outline
         highlight -> scheme.primary
-        unit.carry -> CarryColor
         else -> costColor(unit.cost)
     }
     val placeholder = remember(unit.cost) { ColorPainter(costColor(unit.cost).copy(alpha = 0.25f)) }
@@ -833,8 +836,7 @@ private val ITEM_ROW_HEIGHT = 11.dp
 private val COMPACT_FACE = 26.dp
 private val StarGold = FloaColors.Gold
 
-/** 캐리 테두리: 2dp 밝은 테두리(파랑 아님, V10). */
-private val CarryColor = FloaColors.OnSurface
+/** 캐리 테두리 굵기. 색은 다른 유닛처럼 코스트색이다(2026-12-04 사용자 요청 — 예전 흰 테두리는 코스트를 가렸다). */
 private val CARRY_BORDER = 2.dp
 private val NEW_MARK = 6.dp
 

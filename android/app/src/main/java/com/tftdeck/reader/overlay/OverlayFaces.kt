@@ -232,7 +232,7 @@ private fun IdFace(
     val shape = RoundedCornerShape(if (size >= LARGE_FACE) 6.dp else 4.dp)
     val borderColor = when {
         pet -> OverlayMuted
-        carry -> OverlayText
+        // 캐리도 코스트색(굵기로 구분) — 흰 테두리는 코스트를 가려 사용자가 바꾸라고 했다(2026-12-04).
         else -> costTint(cost)
     }
     val borderWidth = when {
