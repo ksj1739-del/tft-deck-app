@@ -274,6 +274,23 @@ class Dictionary:
     def link_qq(self, static):
         self.qq = static
 
+    # 'DA_OceanSong19_Bongos' -> 특성 'DA_OceanSong19'. 특성이 만들어 내는 소환물의 id 꼴이다.
+    PET_TRAIT = re.compile(r"^DA_([A-Za-z]+\d+)_")
+
+    def _pet_icon(self, da, api, unit):
+        """
+        metatft 세트 사전 소환물의 그림. 팀 플래너 초상(tileIcon '…TeamPlanner_Portrait', 예 지옥의 우상 → 파이크 초상)이 있으면
+        metatft 초상을 쓴다. 없으면 metatft 그림은 게임 텍스처를 잘라 낸 가로 그림이라(세트 19 봉고·팬플루트: 332x184 낙서)
+        얼굴 칸에서 구리게 보인다 — 그 소환물을 만드는 특성의 문양(비치 팝)을 대신 쓴다.
+        """
+        if "TeamPlanner" not in str(unit.get("tileIcon") or ""):
+            found = self.PET_TRAIT.match(da)
+            trait = self.traits.get("DA_" + found.group(1)) if found else None
+            icon = asset_path((trait or {}).get("icon"))
+            if icon:
+                return icon if icon.startswith("http") else CDRAGON_ASSET + icon
+        return METATFT_CHAMPION_ICON % api.lower()
+
     def set_unlocks(self, lookup):
         """
         metatft 세트 사전 unit.unlock -> {apiName: {level, conditions}}. level 은 그 레벨부터 해금이 진행된다는 뜻(없으면 None),
@@ -290,7 +307,7 @@ class Dictionary:
             unit = by_api.get(api) or {}
             name = markup.sub("", str(unit.get("name") or "")).strip()
             if name and da not in self.champions:
-                self.pet_names[da] = {"name": name, "icon": METATFT_CHAMPION_ICON % api.lower()}
+                self.pet_names[da] = {"name": name, "icon": self._pet_icon(da, api, unit)}
         # 영웅 증강(특정 챔피언 전용): 'Augment.Category.Hero' 꼬리표, apiName 'DA_Annie19_HeroAugment' -> 챔피언 DA_Annie19.
         for augment in (lookup or {}).get("augments") or []:
             api = str(augment.get("apiName") or "")
