@@ -28,6 +28,9 @@ FILE_KEYS = (
 # 경로 속 '16.17-2026.S18' 부분.
 PATCH_SEGMENT = re.compile(r"/(\d+\.\d+)-(\d{4}\.S\d+)/")
 
+# 정식 시즌 항목의 idSeason('s19'). 's18m18' 처럼 m 이 붙은 항목은 특별 모드라 세트가 아니다.
+SEASON_ID = re.compile(r"^s(\d+)$")
+
 # chess.js 의 name('100294.png')을 붙이는 초상 경로. lol.qq 도감 화면이 쓰는 주소다.
 CHAMPION_AVATAR = "https://game.gtimg.cn/images/lol/act/img/tft/champions/"
 AVATAR_FILE = re.compile(r"^\d+\.png$")
@@ -126,6 +129,24 @@ class QQStatic:
         return "chess %d · trait %d · equip %d · hex %d · version %s" % (
             len(self.chess_by_id), len(self.trait_by_id), len(self.equip_by_id),
             len(self.augment_by_hexid), self.versions.get("chess"))
+
+
+def latest_live_season(fetch_text):
+    """
+    versionconfig.json 의 정식 시즌(booleanPreVersion 이 거짓) 가운데 번호가 가장 큰 것('s19'). 없으면 None.
+    tft-mode-registry.js 의 CurrentSet 은 새 세트가 열린 뒤에도 옛 값에 머문 적이 있어(2026-12-04 세트 19 출시 다음 날
+    's18') 세트 판단을 그 값 하나에 맡기지 않으려고 쓴다.
+    """
+    config = _parse(fetch_text(VERSION_CONFIG))
+    entries = config if isinstance(config, list) else [config]
+    best = None
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("booleanPreVersion"):
+            continue
+        found = SEASON_ID.match(str(entry.get("idSeason") or "").strip())
+        if found and (best is None or int(found.group(1)) > best):
+            best = int(found.group(1))
+    return None if best is None else "s%d" % best
 
 
 def load(fetch_text, season_id, patch=None, log=print):

@@ -66,6 +66,16 @@ META_CLUSTER = "https://api-hc.metatft.com/tft-comps-api/latest_cluster_info"
 META_VERSION = "https://api-hc.metatft.com/tft-comps-api/latest_cluster_id"
 # metatft 사이트가 유닛 초상을 그리는 주소(apiName 소문자). lol.qq 도감에 없는 소환물의 마지막 대체 경로.
 METATFT_CHAMPION_ICON = "https://cdn.metatft.com/file/metatft/champions/%s.png"
+# metatft 사이트의 세트 사전(한국어·영어). 유닛·특성·아이템·증강 이름과 팀 플래너 코드(code), 해금 조건(unlock)이 있다.
+# CommunityDragon 이 새 세트를 아직 싣지 않았을 때 사전으로 쓴다(2026-12-04 세트 19 출시 다음 날 CDragon 은
+# latest·pbe 모두 세트 18 까지였고 팀 플래너 JSON 에도 TFTSet19 가 없었다).
+METATFT_LOOKUP = "https://data.metatft.com/lookups/TFTSet%s_latest_%s.json"
+# metatft 사이트가 특성·아이템·증강 그림을 그리는 주소(특성·아이템은 apiName, 증강은 icon 이름의 소문자).
+METATFT_TRAIT_ICON = "https://cdn.metatft.com/file/metatft/traits/%s.png"
+METATFT_ITEM_ICON = "https://cdn.metatft.com/file/metatft/items/%s.png"
+METATFT_AUGMENT_ICON = "https://cdn.metatft.com/file/metatft/augments/%s.png"
+# metatft latest_cluster_id 의 tft_set('TFTSet19').
+METATFT_SET = re.compile(r"^TFTSet(\d+)$")
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -82,8 +92,8 @@ SCHEMA_VERSION = 2
 # 胜率阵容 상세 호출 예산(하루). 레이트리밋은 관찰되지 않았지만 비공개 API 라 설계 상한을 지킨다.
 DETAIL_CALL_LIMIT = 100
 # comp_details 를 받을 클러스터 수 상한. 빌드업(§13.2)은 매칭된 덱의 80% 이상이 가져야 해서
-# 클러스터 전체(현재 54)를 덮는 값으로 둔다. 상세 한 번에 약 300KB.
-COMP_DETAIL_LIMIT = 60
+# 클러스터 전체를 덮는 값으로 둔다(세트 18 은 54개, 2026-12-04 세트 19 는 63개). 상세 한 번에 약 300KB.
+COMP_DETAIL_LIMIT = 90
 # KR 배지를 달 최소 표본.
 KR_MIN_SAMPLE = 300
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -203,6 +213,12 @@ class Dictionary:
         # metatft unit_lookup: DA id -> TFT18_* apiName, apiName -> 그 이름을 쓰는 DA id 들(pet 아이콘 대체 경로)
         self.metatft_api = {}
         self.metatft_members = {}
+        # 해금 챔피언(세트 19 부터)의 해금 조건: apiName -> {level, conditions}. metatft 세트 사전에서 채운다(set_unlocks).
+        self.unlocks = {}
+        # 소환물 한글 이름·그림: DA id -> {name, icon}. metatft 세트 사전 unitAssetNames 로 채운다(set_unlocks).
+        self.pet_names = {}
+        # 챔피언 전용 영웅 증강: apiName -> [{id, name}]. metatft 세트 사전에서 채운다(set_unlocks).
+        self.hero_augments = {}
 
         # 실제로 등장한 것만 catalog에 싣는다. 해석 시점에 기록해 두면 보드·빌드업을
         # id 참조로 줄여도 거기 쓰인 유닛이 catalog에서 빠지지 않는다.
@@ -215,15 +231,56 @@ class Dictionary:
 
     @staticmethod
     def _pick_set(blob, set_number):
-        sets = blob.get("sets", {})
-        if str(set_number) in sets:
-            return sets[str(set_number)]
-        # 세트 번호를 못 찾으면 가장 높은 번호로 대체한다.
-        numeric = sorted((k for k in sets if k.replace(".", "").isdigit()), key=float)
-        return sets[numeric[-1]] if numeric else {}
+        # 예전에는 세트를 못 찾으면 가장 높은 번호로 대체했다. 새 세트 첫날에는 그게 옛 세트라 이름이 조용히 틀렸다.
+        # 이제 사전에 그 세트가 없으면 비워 두고(main 이 metatft 세트 사전으로 바꿔 넣는다) 번역률 검증이 드러낸다.
+        return (blob.get("sets") or {}).get(str(set_number)) or {}
 
     def link_qq(self, static):
         self.qq = static
+
+    def set_unlocks(self, lookup):
+        """
+        metatft 세트 사전 unit.unlock -> {apiName: {level, conditions}}. level 은 그 레벨부터 해금이 진행된다는 뜻(없으면 None),
+        conditions 는 표시용 한글 문장 목록이다(여럿이면 관계는 문장 그대로 — 라칸 '연승 또는 연패', 내셔 남작 '모으기 그리고 피해').
+        같은 사전의 unitAssetNames·assetNames(DA_OceanSong19_Bongos -> TFT19_Bongos '봉고')로 소환물 한글 이름도 채운다.
+        """
+        markup = re.compile(r"<[^>]+>")
+        by_api = {u.get("apiName"): u for u in (lookup or {}).get("units") or [] if u.get("apiName")}
+        aliases = dict((lookup or {}).get("unitAssetNames") or {})
+        for api, unit in by_api.items():
+            for asset in unit.get("assetNames") or []:
+                aliases.setdefault(asset, api)
+        for da, api in aliases.items():
+            unit = by_api.get(api) or {}
+            name = markup.sub("", str(unit.get("name") or "")).strip()
+            if name and da not in self.champions:
+                self.pet_names[da] = {"name": name, "icon": METATFT_CHAMPION_ICON % api.lower()}
+        # 영웅 증강(특정 챔피언 전용): 'Augment.Category.Hero' 꼬리표, apiName 'DA_Annie19_HeroAugment' -> 챔피언 DA_Annie19.
+        for augment in (lookup or {}).get("augments") or []:
+            api = str(augment.get("apiName") or "")
+            if "Augment.Category.Hero" not in (augment.get("tags") or []) or not api.endswith("_HeroAugment"):
+                continue
+            champion = api[: -len("_HeroAugment")]
+            name = markup.sub("", str(augment.get("name") or "")).strip()
+            if champion in by_api and name:
+                # 앱이 챔피언 얼굴 귀퉁이에 이 증강 그림을 작게 단다. 얼굴 칸에는 assetBase 가 없어 절대 주소로 싣는다.
+                icon = self.item(api, augment=True).get("icon") or METATFT_AUGMENT_ICON % str(augment.get("icon") or api).lower()
+                if not icon.startswith("http"):
+                    icon = CDRAGON_ASSET + icon.lstrip("/")
+                self.hero_augments.setdefault(champion, []).append({"id": api, "name": name, "icon": icon})
+        for unit in (lookup or {}).get("units") or []:
+            unlock = unit.get("unlock")
+            if not unit.get("apiName") or not isinstance(unlock, dict):
+                continue
+            texts = []
+            for condition in unlock.get("conditions") or []:
+                text = " ".join(markup.sub("", str((condition or {}).get("text") or "")).split())
+                if text:
+                    texts.append(text)
+            if not texts and unlock.get("manual_conditions"):
+                texts = [t.strip() for t in markup.sub("", str(unlock["manual_conditions"])).split(" / ") if t.strip()]
+            if texts:
+                self.unlocks[unit["apiName"]] = {"level": to_int(unlock.get("levelRequired")), "conditions": texts}
 
     def set_aliases(self, unit_lookup):
         """
@@ -250,7 +307,7 @@ class Dictionary:
     def _champion_record(self, api_name):
         ko = self.champions.get(api_name)
         en = self.champions_en.get(api_name)
-        return {
+        record = {
             "id": api_name,
             "name": (ko or {}).get("name") or api_name,
             "nameEn": (en or {}).get("name"),
@@ -258,6 +315,11 @@ class Dictionary:
             "icon": asset_path((ko or {}).get("tileIcon")),
             "translated": ko is not None,
         }
+        if api_name in self.unlocks:
+            record["unlock"] = self.unlocks[api_name]
+        if api_name in self.hero_augments:
+            record["heroAugments"] = self.hero_augments[api_name]
+        return record
 
     def champion(self, api_name):
         return self._remember("champions", self._champion_record(api_name))
@@ -285,15 +347,16 @@ class Dictionary:
         alias = str(over.get("sameAs") or "").strip()
         if qq is None and alias and self.qq:
             qq = self.qq.chess_record(alias)
+        lookup = self.pet_names.get(api_name) or {}
         icon = (asset_path(over.get("icon")) or (qq or {}).get("image") or (qq or {}).get("avatar")
-                or self._metatft_icon(api_name))
+                or self._metatft_icon(api_name) or lookup.get("icon"))
         record = {
             "id": api_name,
-            "name": over.get("name") or (qq or {}).get("name_cn") or api_name,
+            "name": over.get("name") or lookup.get("name") or (qq or {}).get("name_cn") or api_name,
             "nameEn": None,
             "cost": None,
             "icon": icon or None,
-            "translated": bool(over.get("name")),
+            "translated": bool(over.get("name") or lookup.get("name")),
             "kind": "pet",
         }
         return self._remember("pets", record)
@@ -391,6 +454,128 @@ def current_set_id():
     if not found:
         raise SourceError("tft-mode-registry.js에서 CurrentSet을 찾지 못했다")
     return found.group(1)
+
+
+def _season_number(season_id):
+    found = re.match(r"^s(\d+)$", str(season_id or ""))
+    return int(found.group(1)) if found else None
+
+
+def resolve_set(previous=None):
+    """
+    시즌 id('s19')와 근거(dict). 세 출처를 함께 본다.
+      registry      lol.qq tft-mode-registry.js 의 CurrentSet
+      versionconfig lol.qq versionconfig.json 의 정식 시즌 중 가장 높은 것
+      metatft       metatft latest_cluster_id 의 tft_set
+    2026-12-04(세트 19 출시 다음 날) registry 는 's18' 에 머물렀고 나머지 둘은 이미 19 였다. registry 만 믿은 수집기는
+    세트 18 사전으로 metatft 세트 19 클러스터 63개를 '다른 세트'로 전부 버렸다(클러스터 0개).
+    규칙: lol.qq 두 값 중 큰 것을 쓴다(registry 는 늦게 바뀐다). lol.qq 를 하나도 못 읽으면 metatft, 그것도 없으면 이전 결과.
+    metatft 세트가 고른 값과 다르면 그대로 근거에 남긴다 — 검증이 '출처끼리 세트가 다르다'로 드러낸다.
+    """
+    sources = {}
+    try:
+        sources["registry"] = current_set_id()
+    except SourceError as exc:
+        warn("CurrentSet 확인 실패: %s" % exc)
+    try:
+        sources["versionconfig"] = qq_static.latest_live_season(fetch_text)
+    except Exception as exc:  # noqa: BLE001 — 시즌 판단 근거 하나가 빠질 뿐이다
+        warn("versionconfig 시즌 확인 실패: %s" % exc)
+    try:
+        tft_set = str(fetch_json(META_VERSION, timeout=30).get("tft_set") or "")
+        found = METATFT_SET.match(tft_set)
+        if found:
+            sources["metatft"] = "s%s" % found.group(1)
+    except SourceError as exc:
+        warn("metatft 세트 확인 실패: %s" % exc)
+
+    qq = [s for s in (sources.get("registry"), sources.get("versionconfig")) if _season_number(s) is not None]
+    if qq:
+        chosen = max(qq, key=_season_number)
+    elif sources.get("metatft"):
+        chosen = sources["metatft"]
+    elif previous:
+        chosen = previous["version"]["set"]
+        sources["previous"] = chosen
+    else:
+        raise SourceError("시즌을 정할 근거가 하나도 없다")
+    sources["chosen"] = chosen
+    return chosen, sources
+
+
+def metatft_dictionary(set_number, lookup, base):
+    """
+    metatft 세트 사전 -> CommunityDragon ko_kr.json/en_us.json 꼴({sets: {N: {champions, traits}}, items}).
+    그림은 metatft CDN 의 절대 주소다(asset_path 는 http 주소를 그대로 두고 앱도 그대로 쓴다).
+    아이템은 이번 세트 것을 앞에, CDragon 의 기존 목록(base)을 뒤에 둔다 — Dictionary 는 같은 키면 앞의 것을 쓴다.
+    """
+    champions = []
+    for unit in lookup.get("units") or []:
+        api = unit.get("apiName")
+        if not api or not unit.get("name"):
+            continue
+        icon = METATFT_CHAMPION_ICON % api.lower()
+        champions.append({
+            "apiName": api,
+            "characterName": unit.get("characterName") or api,
+            "name": unit["name"],
+            "cost": unit.get("cost"),
+            "traits": unit.get("traits") or [],
+            "tileIcon": icon,
+            "squareIcon": icon,
+        })
+    traits = []
+    for trait in lookup.get("traits") or []:
+        api = trait.get("apiName")
+        if not api or not trait.get("name"):
+            continue
+        traits.append({
+            "apiName": api,
+            "name": trait["name"],
+            "icon": METATFT_TRAIT_ICON % api.lower(),
+            "effects": trait.get("effects") or [],
+        })
+    items = []
+    for group, is_augment in (("items", False), ("armory_items", False), ("augments", True)):
+        for entry in lookup.get(group) or []:
+            api = entry.get("apiName")
+            if not api or not entry.get("name"):
+                continue
+            if is_augment:
+                icon = METATFT_AUGMENT_ICON % str(entry.get("icon") or api).lower()
+            else:
+                icon = METATFT_ITEM_ICON % api.lower()
+            row = {
+                "apiName": api,
+                "name": entry["name"],
+                "icon": icon,
+                "composition": entry.get("composition") or [],
+                "isAugment": is_augment,
+            }
+            items.append(row)
+            # 단계가 있는 증강은 사전에서 apiName 이 하나로 묶여 있고(지식 다운로드 I·II 가 다 DA_KnowledgeDownload 등),
+            # 덱 원본은 단계 id(DA_KnowledgeDownloadI)를 쓴다. 'Augment.Variant.X' 꼬리표로 DA_X 이름도 이어 준다.
+            for tag in entry.get("tags") or []:
+                if is_augment and str(tag).startswith("Augment.Variant."):
+                    variant = "DA_" + str(tag)[len("Augment.Variant."):]
+                    if variant != api:
+                        items.append(dict(row, apiName=variant))
+    return {"sets": {str(set_number): {"champions": champions, "traits": traits}},
+            "items": items + list((base or {}).get("items") or [])}
+
+
+def metatft_planner_codes(lookup):
+    """metatft 세트 사전의 유닛 code('3e9', 팀 플래너 코드 hex) -> {apiName: 3자리 hex}. CDragon 팀 플래너 JSON 대체."""
+    codes = {}
+    for unit in lookup.get("units") or []:
+        api, raw = unit.get("apiName"), str(unit.get("code") or "").strip()
+        if not api or not raw:
+            continue
+        try:
+            codes[api] = format(int(raw, 16), "0%dx" % CODE_WIDTH)
+        except ValueError:
+            continue
+    return codes
 
 
 def split_ids(raw):
@@ -903,6 +1088,23 @@ class Context:
         records = [self.dic.unit(i) for i in unique(ids)]
         records.sort(key=lambda r: (r.get("cost") if r.get("cost") is not None else 0, r["name"]))
         return [r["id"] for r in records]
+
+    def current_set_units(self, ids):
+        """
+        보드의 유닛이 모두 이 세트 것인가. id 에 세트 번호가 보이는데('DA_18_Elise', 'DA_Amumu18') 지금 세트와 다르면 거짓.
+        2026-12-04(세트 19 출시 다음 날) metatft·lol.qq 빌드업에 세트 18 유닛이 섞인 보드가 있었고, 그 유닛은 사전에 없어
+        앱에 'DA_18_Alune' 같은 id 원문으로 보였다. 세트 번호가 안 보이는 id(아이템·소환물 등)는 그대로 둔다.
+        """
+        return all(unit_set_number(i) in (None, int(self.set_number)) for i in ids)
+
+
+# 유닛 id 속 세트 번호: 'DA_18_Elise' -> 18, 'DA_Amumu18'·'DA_NidaleeCougar18_AD' -> 18, 'DA_Rakan19' -> 19.
+UNIT_SET_NUMBER = re.compile(r"^DA_(?:(\d+)_|[A-Za-z]+?(\d+)(?=_|$))")
+
+
+def unit_set_number(api):
+    found = UNIT_SET_NUMBER.match(str(api or ""))
+    return int(found.group(1) or found.group(2)) if found else None
 
 
 def build_group_deck(group, ctx):
@@ -1637,7 +1839,7 @@ def apply_details(deck, work, got, ctx):
                 shares = [(info.get("star%d" % s) or 0, s) for s in (1, 2, 3)]
                 unit["star"] = max(shares)[1]
 
-    cn = merge.buildup_cn(detail, static, bucket, ctx.sort_unit_ids)
+    cn = merge.buildup_cn(detail, static, bucket, ctx.sort_unit_ids, ctx.current_set_units)
     if cn:
         work["buildupCn"] = cn
 
@@ -1803,6 +2005,12 @@ def build_catalog(dic):
                 row["components"] = record["components"]
             if record.get("kind"):
                 row["kind"] = record["kind"]
+            # 해금 챔피언(세트 19 부터)의 해금 조건. 덱 상세·오버레이 요약이 '이 덱에 필요한 해금'을 한 줄로 보인다.
+            if record.get("unlock"):
+                row["unlock"] = record["unlock"]
+            # 이 챔피언 전용 영웅 증강(세트 19 부터 일부). 앱이 챔피언 얼굴에 '영' 표시를 단다.
+            if record.get("heroAugments"):
+                row["heroAugments"] = record["heroAugments"]
             rows.append(row)
         return rows
 
@@ -1893,19 +2101,14 @@ def main(argv=None):
 
     # --- 시즌 확인 ---------------------------------------------------------
     try:
-        set_id = current_set_id()
-        status["modeRegistry"] = "ok"
+        set_id, set_sources = resolve_set(read_previous())
     except SourceError as exc:
-        previous = read_previous()
-        if not previous:
-            print("[치명] 시즌을 확인할 수 없고 이전 결과도 없다: %s" % exc, file=sys.stderr)
-            return 1
-        set_id = previous["version"]["set"]
-        status["modeRegistry"] = "stale"
-        warn("CurrentSet 확인 실패, 이전 값 %s 사용: %s" % (set_id, exc))
+        print("[치명] 시즌을 확인할 수 없고 이전 결과도 없다: %s" % exc, file=sys.stderr)
+        return 1
+    status["modeRegistry"] = "ok" if set_sources.get("registry") == set_id else "stale"
 
-    set_number = re.sub(r"\D", "", set_id) or "18"
-    log("시즌: %s (세트 %s)" % (set_id, set_number))
+    set_number = str(_season_number(set_id))
+    log("시즌: %s (세트 %s) · 근거 %s" % (set_id, set_number, set_sources))
 
     # --- 편집 덱 원본 --------------------------------------------------------
     raw_decks = []
@@ -1937,7 +2140,31 @@ def main(argv=None):
         status["namesEn"] = "missing"
         warn("영문 사전 생략(검색 별칭만 줄어든다): %s" % exc)
 
+    # metatft 세트 사전: 해금 조건(unit.unlock)은 여기에만 있다. CommunityDragon 이 이 세트를 아직 싣지 않았으면(새 세트 첫 주)
+    # 이름·그림 사전으로도 쓴다. 원본 상태(status)는 건강 여부라 'ok' 로 두고, 어느 사전을 썼는지는 version.dictionarySource 에 남긴다.
+    lookup_ko = None
+    try:
+        lookup_ko = fetch_json(METATFT_LOOKUP % (set_number, "ko_kr"), timeout=120)
+    except SourceError as exc:
+        warn("metatft 세트 사전 생략(해금 조건이 빠진다): %s" % exc)
+    dictionary_source = {"names": "cdragon", "teamPlanner": "cdragon"}
+    if set_number not in (ko.get("sets") or {}):
+        if lookup_ko is None:
+            print("[치명] 세트 %s 사전이 CommunityDragon 에도 metatft 에도 없다" % set_number, file=sys.stderr)
+            return 1
+        ko = metatft_dictionary(set_number, lookup_ko, ko)
+        dictionary_source["names"] = "metatft"
+        try:
+            en = metatft_dictionary(set_number, fetch_json(METATFT_LOOKUP % (set_number, "en_us"), timeout=120), en)
+            status["namesEn"] = "ok"
+        except SourceError as exc:
+            status["namesEn"] = "missing"
+            warn("metatft 영문 사전 생략(검색 별칭만 줄어든다): %s" % exc)
+        warn("CommunityDragon 에 세트 %s 가 없어 metatft 세트 사전을 쓴다(유닛 %d · 특성 %d)"
+             % (set_number, len(ko["sets"][set_number]["champions"]), len(ko["sets"][set_number]["traits"])))
+
     dic = Dictionary(ko, en, set_number, read_overrides())
+    dic.set_unlocks(lookup_ko)
 
     # --- 덱 코드 (없어도 진행) ----------------------------------------------
     try:
@@ -1945,9 +2172,13 @@ def main(argv=None):
         status["teamPlanner"] = "ok"
         log("팀 플래너 코드: %d개 챔피언" % len(codes))
     except SourceError as exc:
-        codes = {}
-        status["teamPlanner"] = "missing"
-        warn("덱 코드 생성 생략: %s" % exc)
+        codes = metatft_planner_codes(lookup_ko) if lookup_ko else {}
+        status["teamPlanner"] = "ok" if codes else "missing"
+        if codes:
+            dictionary_source["teamPlanner"] = "metatft"
+            warn("CDragon 팀 플래너 대신 metatft 세트 사전의 코드를 쓴다(%d개 챔피언): %s" % (len(codes), exc))
+        else:
+            warn("덱 코드 생성 생략: %s" % exc)
 
     # --- lol.qq 빌드 버전 ----------------------------------------------------
     proxy = qq_proxy.QQProxy(UA, error_cls=SourceError)
@@ -2043,6 +2274,11 @@ def main(argv=None):
         warn("metatft 패치 이름 생략: %s" % exc)
 
     space = merge.UnitSpace(dic.champions.keys(), dic.aliases)
+    meta_set = str(cluster_blob.get("tft_set") or meta_version.get("tft_set") or "")
+    if status["metatft"] == "ok" and meta_set and meta_set != "TFTSet%s" % set_number:
+        # 다른 세트의 클러스터를 이 세트 사전으로 거르면 조용히 0개가 된다. 이유를 남기고 검증이 실패로 드러낸다.
+        status["metatft"] = "setMismatch"
+        warn("metatft 클러스터가 %s 것이라 쓰지 않는다(lol.qq 시즌 %s)" % (meta_set, set_id))
     if status["metatft"] == "ok":
         clusters = metatft_clusters(cluster_blob, space)
         log("metatft 클러스터: %d개" % len(clusters))
@@ -2251,7 +2487,7 @@ def main(argv=None):
     # --- 글로벌 비교 · 상대 덱 · 빌드업 · 출처 ---------------------------------------------
     by_cluster = {c["id"]: c for c in clusters}
     names = {c["id"]: c["name"] for c in clusters if c.get("name")}
-    buildups = {cid: mt.buildup_global(res, cid, ctx.sort_unit_ids, dic.trait_count)
+    buildups = {cid: mt.buildup_global(res, cid, ctx.sort_unit_ids, dic.trait_count, ctx.current_set_units)
                 for cid, res in comp_results.items()}
     for deck in decks:
         work = works[deck["id"]]
@@ -2420,6 +2656,10 @@ def main(argv=None):
             "generatedAt": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "set": set_id,
             "setNumber": int(set_number),
+            # 시즌을 정한 근거(registry·versionconfig·metatft 가 각각 가리킨 시즌). 출처끼리 다르면 검증이 실패로 드러낸다.
+            "setSources": set_sources,
+            # 이름·그림 사전과 팀 플래너 코드를 어디서 받았나(cdragon | metatft). 새 세트 첫 주에는 metatft 다.
+            "dictionarySource": dictionary_source,
             "patch": patch or (decks[0].get("patch") or ""),
             "patchGlobal": patch_global,
             "qqBuild": qq_build,

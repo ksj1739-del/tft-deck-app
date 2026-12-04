@@ -138,6 +138,21 @@ def main(argv=None):
     except SourceError as exc:
         en = {}
         warn("[경고] 영문 사전 생략(nameEn만 빈다): %s" % exc)
+    # CDragon 이 이 세트를 아직 싣지 않았으면(새 세트 첫 주) metatft 세트 사전을 CDragon 꼴로 바꿔 쓴다.
+    if not cdragon.has_set(ko, inputs.set_number):
+        try:
+            inputs.lookup = metatft.fetch_lookup(client, inputs.metatft_set)
+        except SourceError as exc:
+            print("[치명] 세트 %d 사전이 CDragon 에도 metatft 에도 없다: %s" % (inputs.set_number, exc), file=sys.stderr)
+            return 1
+        ko = cdragon.from_metatft_lookup(inputs.lookup, inputs.set_number, ko)
+        try:
+            en = cdragon.from_metatft_lookup(
+                client.get_json(metatft.LOOKUP_TMPL.format(set_name=inputs.metatft_set).replace("_ko_kr", "_en_us"),
+                                timeout=180), inputs.set_number, en)
+        except SourceError as exc:
+            warn("[경고] metatft 영문 사전 생략(nameEn만 빈다): %s" % exc)
+        warn("[경고] CDragon 에 세트 %d 가 없어 metatft 세트 사전으로 도감 이름·그림을 푼다" % inputs.set_number)
     inputs.dic = cdragon.Dictionary(ko, en, inputs.set_number)
     del ko, en
     if not inputs.dic.playable_champions():
@@ -149,11 +164,12 @@ def main(argv=None):
         inputs.patch = metatft.fetch_patch(client)
     except SourceError as exc:
         warn("[경고] metatft 패치 확인 실패(직전 결과의 패치로 본다): %s" % exc)
-    try:
-        inputs.lookup = metatft.fetch_lookup(client, inputs.metatft_set)
-    except SourceError as exc:
-        failed["metatftLookup"] = True
-        warn("[경고] metatft 한국어 사전 생략(스킬 수치·희귀도가 빈다): %s" % exc)
+    if inputs.lookup is None:
+        try:
+            inputs.lookup = metatft.fetch_lookup(client, inputs.metatft_set)
+        except SourceError as exc:
+            failed["metatftLookup"] = True
+            warn("[경고] metatft 한국어 사전 생략(스킬 수치·희귀도가 빈다): %s" % exc)
 
     # --- metatft 스코프 표 -----------------------------------------------------
     for key, _label, _rank, _server in metatft.SCOPES:

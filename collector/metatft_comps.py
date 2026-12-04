@@ -46,6 +46,8 @@ META_MIN_SAMPLE = {"all": 1000, "master": 1000, "diamond": 1000, "goldem": 1000,
 # 사이트 조합 목록의 기본 최소 픽률(min_playrate): 로비당 인원(pick × 8)이 이보다 작으면 목록에서 숨긴다.
 META_MIN_PLAYRATE = 0.01
 LOBBY_SIZE = 8
+# 클러스터 행 없이 총 보드만 이만큼 미만이면 '아직 판이 없는 구간'(새 세트 랭크 초기화)으로 본다. 등급 표본 문턱과 같다.
+EMPTY_SCOPE_BOARDS = 1000
 
 # 운영 방식(comps_data levelling) -> 앱 운영 어휘. 앱 전체 운영 어휘는 {빠른 8레벨, 빠른 9레벨, N레벨 리롤, 표준 운영, 최종 N레벨}
 # 다섯 꼴뿐이고(2026-09-19 UX 검토 WP-C1, MASTER 규칙 8) '최종 N레벨' 은 수집기가 마무리 레벨로 만든다. 'Standard' 는
@@ -124,7 +126,11 @@ def fetch_scope(fetch_json, rank, server, error_cls):
         values = [_int(p, 0) for p in places[:8]]
         count = _int(row.get("count"), _int(places[8], 0))
         clusters[cid] = {"places": values, "count": count}
-    if not clusters:
+    # 새 세트 첫 주에는 랭크가 초기화돼 마스터+ 판이 아예 없다(2026-12-04 세트 19 다음 날: 마스터+ 총 보드 0, 다이아+ 320).
+    # 총 보드 행이 있고 그 수가 등급 표본 문턱보다 작으면 '아직 판이 없는 구간'으로 받는다. 총 보드 행조차 없거나
+    # 판이 넉넉한데 클러스터 행이 없으면 스키마가 바뀐 것이라 실패로 남긴다.
+    empty = not clusters and boards is not None and boards < EMPTY_SCOPE_BOARDS
+    if not clusters and not empty:
         raise error_cls("comps_stats(%s%s): HTTP 200 이지만 클러스터 행이 없다"
                         % (rank, "," + server if server else ""))
     return {
@@ -134,6 +140,7 @@ def fetch_scope(fetch_json, rank, server, error_cls):
         "clusters": clusters,
         "ranks": rank or "",
         "filterAdjustment": blob.get("filter_adjustment"),
+        "empty": empty,
     }
 
 
@@ -246,6 +253,8 @@ def meta_grade_cuts(bucket, data):
         "boards": (data or {}).get("boards"),
         "filterAdjustment": (data or {}).get("filterAdjustment"),
         "updatedAt": (data or {}).get("updatedAt"),
+        # 새 세트 랭크 초기화로 이 구간에 아직 판이 없다(fetch_scope). 앱은 '아직 표본이 없다'로 안내한다.
+        "empty": bool((data or {}).get("empty")),
     })
     return cuts
 
@@ -416,11 +425,12 @@ def _rolls_per_game(entry):
     return round(rerolls / matches, 1)
 
 
-def buildup_global(results, cluster, sort_units, trait_count):
+def buildup_global(results, cluster, sort_units, trait_count, keep_units=None):
     """
     comp_details 한 응답 -> buildup.global (설계 §13.2).
     sort_units(ids) 는 catalog 에 등록하면서 코스트→이름순으로 정렬해 돌려준다.
     trait_count(id, step) 는 단계 순번을 인원수로 바꾼다(없으면 None).
+    keep_units(ids) 가 거짓이면 그 보드를 뺀다(새 세트 첫 며칠 섞여 드는 옛 세트 유닛 보드).
     """
     early = results.get("early_options") or {}
     finals = results.get("options") or {}
@@ -450,7 +460,7 @@ def buildup_global(results, cluster, sort_units, trait_count):
         picked, seen = [], set()
         for units, n, avg, traits in candidates:
             n = _int(n, 0)
-            if not units or n < BUILDUP_MIN_N:
+            if not units or n < BUILDUP_MIN_N or (keep_units and not keep_units(units)):
                 continue
             key = frozenset(units)
             if key in seen:

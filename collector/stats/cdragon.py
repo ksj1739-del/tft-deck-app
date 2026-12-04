@@ -129,11 +129,70 @@ def trait_sections(desc):
 
 
 def _pick_set(blob, set_number):
-    sets = blob.get("sets") or {}
-    if str(set_number) in sets:
-        return sets[str(set_number)]
-    numeric = sorted((k for k in sets if k.replace(".", "").isdigit()), key=float)
-    return sets[numeric[-1]] if numeric else {}
+    # 예전에는 세트를 못 찾으면 가장 높은 번호로 대체했다. 새 세트 첫날에는 그게 옛 세트라 도감이 조용히 옛 세트가 됐다.
+    # 이제 비워 두고, fetch_stats 가 has_set() 으로 보고 metatft 세트 사전(from_metatft_lookup)으로 바꿔 넣는다.
+    return (blob.get("sets") or {}).get(str(set_number)) or {}
+
+
+def has_set(blob, set_number):
+    """CDragon 사전에 이 세트의 챔피언이 있나. 새 세트 첫 주에는 CDragon 반영이 늦다(2026-12-04 세트 19: latest·pbe 모두 18 까지)."""
+    return bool(((blob.get("sets") or {}).get(str(set_number)) or {}).get("champions"))
+
+
+# metatft 사이트가 그림을 그리는 주소(apiName·icon 이름의 소문자). 새 세트 첫 주에 CDragon 그림 경로 대신 쓴다.
+METATFT_CDN = "https://cdn.metatft.com/file/metatft/"
+
+
+def from_metatft_lookup(lookup, set_number, base=None):
+    """
+    metatft 세트 사전(data.metatft.com/lookups/TFTSetN_latest_xx.json) -> CDragon ko_kr.json 꼴.
+    metatft 유닛·특성은 CDragon 과 같은 키(apiName·name·cost·traits·stats·ability·desc·effects)를 쓰므로 그대로 옮기고,
+    그림 경로만 metatft CDN 절대 주소로 바꾼다(asset_path 는 http 주소를 소문자로만 바꾸고 앱은 그대로 쓴다).
+    아이템·증강은 이번 세트 것을 앞에 두고 CDragon 기존 목록(base)을 뒤에 둔다 — Dictionary 는 같은 apiName 이면 앞의 것을 쓴다.
+    """
+    base = base or {}
+    champions = []
+    for unit in lookup.get("units") or []:
+        api = unit.get("apiName")
+        if not api or not unit.get("name"):
+            continue
+        entry = {key: unit.get(key) for key in ("apiName", "characterName", "name", "cost", "role", "stats", "ability",
+                                                "traits")}
+        icon = METATFT_CDN + "champions/%s.png" % api.lower()
+        entry.update({"icon": icon, "squareIcon": icon, "tileIcon": icon})
+        champions.append(entry)
+    traits = []
+    for trait in lookup.get("traits") or []:
+        api = trait.get("apiName")
+        if not api or not trait.get("name"):
+            continue
+        traits.append({"apiName": api, "name": trait["name"], "desc": trait.get("desc") or "",
+                       "effects": trait.get("effects") or [], "icon": METATFT_CDN + "traits/%s.png" % api.lower()})
+    items, item_ids, augment_ids = [], [], []
+    for group, is_augment in (("items", False), ("armory_items", False), ("augments", True)):
+        for entry in lookup.get(group) or []:
+            api = entry.get("apiName")
+            if not api or not entry.get("name"):
+                continue
+            if is_augment:
+                icon = METATFT_CDN + "augments/%s.png" % str(entry.get("icon") or api).lower()
+                augment_ids.append(api)
+            else:
+                icon = METATFT_CDN + "items/%s.png" % api.lower()
+                item_ids.append(api)
+            items.append({"apiName": api, "name": entry["name"], "desc": entry.get("desc") or "", "icon": icon,
+                          "composition": entry.get("composition") or [], "isAugment": is_augment,
+                          "associatedTraits": entry.get("associatedTraits") or [],
+                          "incompatibleTraits": entry.get("incompatibleTraits") or [],
+                          "unique": bool(entry.get("unique")), "tags": entry.get("tags") or []})
+    set_data = {"number": int(set_number), "mutator": "TFTSet%s" % set_number, "name": "TFTSet%s" % set_number,
+                "champions": [c["apiName"] for c in champions], "traits": [t["apiName"] for t in traits],
+                "items": item_ids, "augments": augment_ids}
+    return {
+        "sets": {str(set_number): {"champions": champions, "traits": traits}},
+        "items": items + list(base.get("items") or []),
+        "setData": [set_data] + list(base.get("setData") or []),
+    }
 
 
 def _pick_set_data(blob, set_number):

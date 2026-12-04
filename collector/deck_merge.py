@@ -653,8 +653,11 @@ def item_wearers(detail, static, item_ref, unit_name):
     return out
 
 
-def buildup_cn(detail, static, bucket, sort_units):
-    """level_change_lineup_data -> buildup.cn (설계 §13.2). 레벨당 rank 순 상위 3, use_num ≥ 30."""
+def buildup_cn(detail, static, bucket, sort_units, keep_units=None):
+    """
+    level_change_lineup_data -> buildup.cn (설계 §13.2). 레벨당 rank 순 상위 3, use_num ≥ 30.
+    keep_units(ids) 가 거짓이면 그 보드를 뺀다(새 세트 첫 며칠 섞여 드는 옛 세트 유닛 보드).
+    """
     levels = []
     for entry in detail.get("level_change_lineup_data") or []:
         level = _int(entry.get("level"))
@@ -666,7 +669,7 @@ def buildup_cn(detail, static, bucket, sort_units):
             if n < CN_BUILDUP_MIN_N:
                 continue
             units = [static.chess_da(c) for c in row.get("lineup") or []]
-            if not units or any(u is None for u in units):
+            if not units or any(u is None for u in units) or (keep_units and not keep_units(units)):
                 continue
             options.append({
                 "units": sort_units(units),

@@ -48,12 +48,15 @@ REQUIRED_SOURCES = ("lolqq", "lolqqWinrate", "lolqqStatic", "namesKo", "metatft"
 
 SCOPE_MEAN = 4.5
 SCOPE_MEAN_TOLERANCE = 0.05
+# metatft_comps.EMPTY_SCOPE_BOARDS 와 같다: 총 보드가 이보다 적으면 '아직 판이 없는 구간·스코프'(새 세트 랭크 초기화).
+EMPTY_SCOPE_BOARDS = 1000
 MAX_S_SHARE = 0.30
 MIN_POSITION_AGREEMENT = 0.40
 MIN_BUILDUP_SHARE = 0.80
 MAX_BUILDUP_MISSING = 5
 STAGE_KEYS = ("early", "mid", "final")
-LEVEL_RANGE = (4, 11)
+# 편집 덱 단계 보드 레벨. 세트 19 편집 덱은 초반 보드를 3레벨(유닛 3명)로 그린 것이 있다(2026-12-04, 14452 등).
+LEVEL_RANGE = (3, 11)
 # 胜率阵容 평균 등수는 0.1 단위로 반올림돼 오므로 가능 범위 검사에 여유를 둔다.
 WINRATE_TOLERANCE = 0.06
 PRECISE_TOLERANCE = 0.01
@@ -222,6 +225,21 @@ def main():
                 problems.append("version.json 과 decks.json 의 contentHash 가 다르다")
     else:
         problems.append("data/version.json이 없다")
+
+    # --- 시즌 ------------------------------------------------------------
+    # 2026-12 세트 19 출시 때 lol.qq registry 만 옛 세트(s18)에 머물러, 그 값을 믿은 수집기가 metatft 세트 19 클러스터를
+    # 전부 버리고도 '클러스터 0개' 로만 드러났다. 출처끼리 세트가 다르면 원인이 보이게 실패로 남긴다.
+    set_sources = version.get("setSources") or {}
+    chosen_set = version.get("set")
+    if set_sources.get("metatft") and set_sources["metatft"] != chosen_set:
+        problems.append("metatft 세트(%s)와 고른 시즌(%s)이 다르다 — 한쪽이 아직 다른 세트다 (근거 %s)"
+                        % (set_sources["metatft"], chosen_set, set_sources))
+    if set_sources.get("registry") and set_sources["registry"] != chosen_set:
+        warnings.append("lol.qq registry CurrentSet(%s)이 고른 시즌(%s)과 다르다 — versionconfig 를 따랐다"
+                        % (set_sources["registry"], chosen_set))
+    if "metatft" in (version.get("dictionarySource") or {}).values():
+        warnings.append("CommunityDragon 에 세트 %s 가 없어 metatft 세트 사전을 썼다: %s"
+                        % (version.get("setNumber"), version.get("dictionarySource")))
 
     # --- 덱 --------------------------------------------------------------
     if len(decks) < MIN_DECKS:
@@ -409,14 +427,20 @@ def main():
         if cuts is None:
             problems.append("구간 %s 에 metaGradeCuts 가 없다" % key)
             continue
+        # 새 세트 랭크 초기화로 판이 아직 없는 구간(metatft 총 보드가 표본 문턱 미만, 클러스터 행 없음)은 boards 가 0 일 수 있다.
+        # 전체 구간은 늘 판이 있어야 한다.
+        empty_bucket = cuts.get("empty") is True and key != "all"
         broken = (cuts.get("method") != "absolute"
                   or any(cuts.get(g) != cut for g, cut in META_GRADE_CUTS)
                   or not isinstance(cuts.get("minSample"), int) or not isinstance(cuts.get("minPlayrate"), (int, float))
-                  or not isinstance(cuts.get("boards"), int) or cuts["boards"] <= 0
+                  or not isinstance(cuts.get("boards"), int) or (cuts["boards"] <= 0 and not empty_bucket)
                   or not isinstance(cuts.get("ranks"), str))
         if broken:
             problems.append("구간 %s metaGradeCuts 가 깨졌다: %s" % (key, cuts))
             continue
+        if empty_bucket:
+            warnings.append("구간 %s 은 아직 판이 거의 없다(metatft 총 보드 %s — 새 세트 랭크 초기화). 앱은 '아직 표본 없음'으로 안내한다"
+                            % (key, cuts.get("boards")))
         # permit_filter_adjustment=false 로 받았으니 서버가 필터를 넓힌 흔적이 있으면 안 된다. 응답에 블록이 없으면 None 으로 기록된다.
         if "filterAdjustment" not in cuts:
             problems.append("구간 %s 요청의 filter_adjustment 기록이 없다" % key)
@@ -545,6 +569,11 @@ def main():
         problems.append("대응 덱도 이름도 없는 불리한 상대 %d건(앱에 클러스터 숫자만 보인다): %s"
                         % (len(nameless), nameless[:3]))
     for scope, mean in (diag.get("scopeMeanAvg") or {}).items():
+        # 새 세트 랭크 초기화로 판이 없는 스코프(KR 마스터+ 등)는 평균이 없다. 총 보드가 표본 문턱 미만일 때만 봐준다.
+        boards = ((data.get("scopes") or {}).get(scope) or {}).get("boards")
+        if mean is None and isinstance(boards, int) and boards < EMPTY_SCOPE_BOARDS:
+            warnings.append("metatft %s 스코프에 아직 판이 거의 없다(총 보드 %d — 새 세트 랭크 초기화)" % (scope, boards))
+            continue
         if mean is None or abs(mean - SCOPE_MEAN) > SCOPE_MEAN_TOLERANCE:
             problems.append("metatft %s 클러스터 가중 평균 등수 %s (4.5±0.05 밖)" % (scope, mean))
     # comps_stats 는 permit_filter_adjustment=false 라 보정이 없고, 보정 여부는 comp_details 에만 온다.

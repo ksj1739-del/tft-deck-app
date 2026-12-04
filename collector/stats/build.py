@@ -30,6 +30,20 @@ TYPE_ORDER = {"origin": 0, "class": 1}
 RARITY_BY_HEX_TYPE = {"1": "silver", "2": "gold", "3": "prismatic"}
 
 EMBLEM = re.compile(r"^DA_\d+_Emblem")
+# id 속 세트 번호. 아이템·증강은 'DA_18_' 머리만 믿는다(끝 숫자는 단계일 수 있다). 유닛은 'DA_Amumu18' 처럼 끝에도 붙는다.
+_SET_PREFIX = re.compile(r"^DA_(\d+)_")
+_UNIT_SET = re.compile(r"^DA_(?:(\d+)_|[A-Za-z]+?(\d+)(?=_|$))")
+
+
+def other_set(api, set_number, unit=False):
+    """
+    id 에 보이는 세트 번호가 지금 세트와 다른가. 2026-12-04(세트 19 다음 날) 직전 결과·lol.qq 3일 창에 세트 18 아이템(개화 상징 등)과
+    착용 챔피언(DA_18_Ahri)이 섞여 도감에 이름 없는 id 로 보였다. 세트 번호가 안 보이는 id 는 남긴다.
+    """
+    found = (_UNIT_SET if unit else _SET_PREFIX).match(str(api or ""))
+    if not found or set_number is None:
+        return False
+    return int(next(g for g in found.groups() if g)) != int(set_number)
 ARTIFACT = re.compile(r"^DA_(Item_)?Artifact_")
 UNIT_COUNT_PREFIX = re.compile(r"^\(\d+\)\s*")
 COPY_SUFFIX = re.compile(r"-\d+$")
@@ -313,6 +327,7 @@ class Names:
         self.dic = inputs.dic
         lookup = inputs.lookup or {}
         by_api = {u.get("apiName"): u for u in lookup.get("units") or [] if u.get("apiName")}
+        self.unit_by_api = by_api
         self.units = {}
         for unit in by_api.values():
             for asset in unit.get("assetNames") or []:
@@ -604,6 +619,54 @@ def champion_ability(api, dic, names):
     }
 
 
+_MARKUP = re.compile(r"<[^>]+>")
+_HERO_AUGMENT = re.compile(r"^(DA_.+?)_HeroAugment$")
+
+
+def hero_augment_champion(api, lookup_augment, names):
+    """
+    영웅 증강(특정 챔피언 전용)이면 그 챔피언 apiName, 아니면 None. metatft 세트 사전은 영웅 증강에 'Augment.Category.Hero'
+    꼬리표를 달고 apiName 을 'DA_Annie19_HeroAugment' 처럼 '{챔피언}_HeroAugment' 로 짓는다(2026-12-04 세트 19, 7개).
+    """
+    if "Augment.Category.Hero" not in (lookup_augment.get("tags") or []):
+        return None
+    found = _HERO_AUGMENT.match(api or "")
+    champion = found.group(1) if found else None
+    return champion if champion and champion in names.unit_by_api else None
+
+
+def champion_hero_augments(names):
+    """챔피언 id -> 그 챔피언의 영웅 증강 [{id, name}] (champions.json heroAugments). metatft 세트 사전에서 바로 찾는다."""
+    out = {}
+    for api, augment in sorted(names.augments.items()):
+        champion = hero_augment_champion(api, augment, names)
+        if champion:
+            out.setdefault(champion, []).append({"id": api, "name": names.item(api, augment=True)})
+    return out
+
+
+def champion_unlock(api, names):
+    """
+    해금 챔피언(세트 19 부터: 처음엔 상점에 나오지 않고 조건을 채우면 그 판에서 열린다)의 해금 조건. 아니면 None.
+    metatft 세트 사전 unit.unlock 을 쓴다: levelRequired(그 레벨부터 해금 진행), conditions[].text(표시용 한글 문장).
+    조건이 여럿이면 원문 그대로 나열한다(라칸은 '연승 또는 연패', 내셔 남작은 '모으기 그리고 피해' — 관계는 문장이 말한다).
+    """
+    unit = names.unit_by_api.get(api) or names.units.get(api) or {}
+    unlock = unit.get("unlock")
+    if not isinstance(unlock, dict):
+        return None
+    texts = []
+    for condition in unlock.get("conditions") or []:
+        text = _MARKUP.sub("", str((condition or {}).get("text") or "")).strip()
+        if text:
+            texts.append(" ".join(text.split()))
+    if not texts and unlock.get("manual_conditions"):
+        texts = [t.strip() for t in _MARKUP.sub("", str(unlock["manual_conditions"])).split(" / ") if t.strip()]
+    if not texts:
+        return None
+    return {"level": as_int(unlock.get("levelRequired")), "conditions": texts}
+
+
 def champion_base(ko, chess_info):
     """1~3성 체력·공격력. 성급 배율은 lol.qq chess.js(lifeMag 1.8, attackMag 1.5)가 기준."""
     stats = ko.get("stats") or {}
@@ -887,6 +950,7 @@ def build_champions(inputs, names, previous, qq, equip):
     chess = lolqq.chess_map(inputs.qq_static.get("chess"))
     snapshot = inputs.snapshot
     snap_ok = snapshot_info(snapshot, inputs.patch_global) is not None
+    hero_augments = champion_hero_augments(names)
 
     rows = []
     for api in dic.playable_champions():
@@ -949,6 +1013,9 @@ def build_champions(inputs, names, previous, qq, equip):
             "traits": traits,
             "role": names.roles.get(role_key) if role_key else None,
             "ability": champion_ability(api, dic, names),
+            "unlock": champion_unlock(api, names),
+            # 이 챔피언 전용 영웅 증강(세트 19 부터 일부 챔피언). 없으면 빈 목록.
+            "heroAugments": hero_augments.get(api, []),
             "base": champion_base(ko, chess.get(api)),
             "changed": (chess.get(api) or {}).get("changed"),
             "stats": stats,
@@ -1177,6 +1244,8 @@ def build_items(inputs, names, previous, equip):
         if api.startswith("DA_") and len(composition) == 2 and all(c in component_set for c in composition):
             ids.add(api)
     ids.update(previous.rows["items"] if previous.valid else [])
+    # 새 세트 첫 며칠은 직전 결과·lol.qq 표에 옛 세트 아이템(DA_18_Emblem* 등)이 남아 있다.
+    ids = {api for api in ids if not other_set(api, inputs.set_number)}
 
     rows = []
     for api in ids:
@@ -1208,7 +1277,8 @@ def build_items(inputs, names, previous, equip):
         elif api in inputs.detail_failed["item_detail"]:
             _carry(inputs, "metatftDetail", prev_row, metatft.DETAIL_SCOPE, wearers, field="wearers")
         if equip is not None:
-            ranked = sorted(equip["items"].get(api, []), key=lambda t: (-t[0], t[1]))[:top_n]
+            ranked = sorted((t for t in equip["items"].get(api, []) if not other_set(t[1], inputs.set_number, unit=True)),
+                            key=lambda t: (-t[0], t[1]))[:top_n]
             if ranked:
                 wearers[lolqq.EQUIP_SCOPE] = [{"id": c, "name": names.champion(c), "n": n, "avg": r2(avg)}
                                               for n, c, avg in ranked]
@@ -1310,6 +1380,7 @@ def build_augments(inputs, names, previous):
     if not ids:
         # 두 목록을 모두 못 받은 날에도 도감이 비지 않게 CDragon 세트 목록과 직전 결과로 채운다.
         ids = set(dic.set_augment_ids()) | set(previous.rows["augments"] if previous.valid else [])
+    ids = {api for api in ids if not other_set(api, inputs.set_number)}
 
     tiers = inputs.augment_tiers
     guides = augment_guides(inputs)
@@ -1349,6 +1420,11 @@ def build_augments(inputs, names, previous):
         guide = guides.get(api, [])
         decks = sorted(set(inputs.decks.by_id["augment"].get(api, []))
                        | {s["deck"] for s in deck_stats} | set(editorial) | {g["deck"] for g in guide})
+        # 영웅 증강(특정 챔피언 전용, 세트 19: 애니·엘리스·케넨·릴리아·올라프·레넥톤·세트). 앱이 태그 '영웅'으로 거르고
+        # 챔피언 상세에 그 챔피언의 영웅 증강을 단다.
+        hero = hero_augment_champion(api, lk, names)
+        if hero and "hero" not in tags:
+            tags = list(tags) + ["hero"]
 
         rows.append({
             "id": api,
@@ -1358,6 +1434,10 @@ def build_augments(inputs, names, previous):
             "tags": tags,
             "icon": cdragon.asset_path(ko.get("icon")) or (hexes.get(api) or {}).get("icon"),
             "desc": item_desc(api, dic, names, augment=True),
+            # 이 증강이 나오는 선택 단계('2-1'·'3-2'·'4-2'). metatft 사이트의 단계 보기와 같은 값(세트 사전 augments[].rounds).
+            "rounds": sorted({str(r) for r in (names.augments.get(api) or {}).get("rounds") or [] if r}),
+            # 영웅 증강이면 그 챔피언 id, 아니면 null.
+            "hero": hero,
             "editorTier": editor,
             "deckStats": deck_stats,
             "summary": summary,
