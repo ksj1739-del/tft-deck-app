@@ -177,6 +177,10 @@ data class ChampionRow(
     val traits: List<CodexRef> = emptyList(),
     val role: String? = null,
     val ability: ChampionAbility? = null,
+    /** 해금 챔피언이면 해금 조건(세트 19 부터: 상점에 바로 나오지 않고 조건을 채우면 그 판에서 열린다). 아니면 null. */
+    val unlock: ChampionUnlock? = null,
+    /** 이 챔피언 전용 영웅 증강(세트 19: 애니·엘리스·케넨·릴리아·올라프·레넥톤·세트). 없으면 빈 목록. */
+    val heroAugments: List<CodexRef> = emptyList(),
     val base: ChampionBase? = null,
     /** buff / nerf / new, 변화 없으면 null. */
     val changed: String? = null,
@@ -192,6 +196,21 @@ data class ChampionRow(
     fun stat(scope: String): CodexStat? = stats[scope]
 
     fun grade(scope: String): String? = stats[scope]?.grade
+}
+
+/**
+ * 해금 조건(metatft 세트 사전 unit.unlock). [level] 은 그 레벨부터 해금이 진행된다는 뜻이고 없으면 null,
+ * [conditions] 는 표시용 한글 문장이다 — 여럿이면 관계('또는'·'그리고')는 문장 그대로 둔다.
+ */
+@Serializable
+data class ChampionUnlock(
+    val level: Int? = null,
+    val conditions: List<String> = emptyList(),
+) {
+    /** 한 줄 요약: '7레벨부터 · 조건 / 조건'. */
+    val summary: String
+        get() = listOfNotNull(level?.let { "${it}레벨부터" }, conditions.joinToString(" / ").takeIf { it.isNotBlank() })
+            .joinToString(" · ")
 }
 
 @Serializable
@@ -445,6 +464,10 @@ data class AugmentRow(
     val tags: List<String> = emptyList(),
     val icon: String? = null,
     val desc: String = "",
+    /** 이 증강이 나오는 선택 단계('2-1'·'3-2'·'4-2'). metatft 사이트의 단계 보기와 같다. 옛 파일에는 없다. */
+    val rounds: List<String> = emptyList(),
+    /** 영웅 증강(특정 챔피언 전용)이면 그 챔피언 id. 아니면 null. */
+    val hero: String? = null,
     /** 편집자 한 사람의 의견(S~D). 통계가 아니다. */
     val editorTier: String? = null,
     val deckStats: List<AugmentDeckStat> = emptyList(),

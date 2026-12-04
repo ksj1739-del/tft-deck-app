@@ -134,8 +134,14 @@ class StatsRepository private constructor(private val context: Context) {
                 return@withContext StatsSyncResult.Failed(e.message ?: "네트워크 오류")
             } ?: return@withContext StatsSyncResult.Failed("도감 버전 파일이 비어 있습니다")
 
-            val targets = filesToDownload(remote, loadedHashes, force)
             val current = _state.value as? StatsState.Ready
+            // 지금 보여 주는 도감보다 옛 원격은 받지 않는다(덱 피드 FeedFreshness 와 같은 규칙, 강제 갱신도 같다).
+            // 2026-12-04: 수집 봇이 10-26 부터 멈춘 사이 세트 19 동봉본(1.3)을 깔자, 해시만 다른 옛 세트 18 도감을 받아 덮어썼다.
+            if (current != null && isStale(remote, current.version)) {
+                return@withContext StatsSyncResult.UpToDate
+            }
+
+            val targets = filesToDownload(remote, loadedHashes, force)
             var champions = current?.champions
             var traits = current?.traits
             var items = current?.items

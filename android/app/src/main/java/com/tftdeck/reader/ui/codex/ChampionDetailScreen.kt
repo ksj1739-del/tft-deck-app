@@ -32,6 +32,8 @@ import com.tftdeck.reader.data.ChampionAbility
 import com.tftdeck.reader.data.ChampionBase
 import com.tftdeck.reader.data.ChampionBuildStat
 import com.tftdeck.reader.data.ChampionRow
+import com.tftdeck.reader.data.ChampionUnlock
+import com.tftdeck.reader.data.CodexRef
 import com.tftdeck.reader.data.SearchAxis
 import com.tftdeck.reader.data.StatsState
 import com.tftdeck.reader.ui.costColor
@@ -84,6 +86,16 @@ fun ChampionDetailScreen(
         verticalArrangement = Arrangement.spacedBy(DetailGap),
     ) {
         item(key = "header") { ChampionHeader(champion, ready, assetBase) }
+
+        // 해금 챔피언은 조건을 알아야 덱을 노릴 수 있어 스킬보다 먼저 둔다.
+        champion.unlock?.takeIf { it.conditions.isNotEmpty() }?.let { unlock ->
+            item(key = "unlock") { UnlockSection(unlock) }
+        }
+
+        // 이 챔피언 전용 영웅 증강(세트 19 부터 일부 챔피언). 덱 방향을 바꾸는 선택지라 스킬 앞에 둔다.
+        if (champion.heroAugments.isNotEmpty()) {
+            item(key = "heroAugments") { HeroAugmentSection(champion.heroAugments, ready, assetBase) }
+        }
 
         champion.ability?.let { ability ->
             item(key = "ability") { AbilitySection(ability, champion.base) }
@@ -183,6 +195,14 @@ private fun ChampionHeader(champion: ChampionRow, ready: StatsState.Ready, asset
                     Spacer(Modifier.width(8.dp))
                     LabelChip(changedLabel(changed), changedColor(changed))
                 }
+                if (champion.unlock != null) {
+                    Spacer(Modifier.width(8.dp))
+                    LabelChip(UNLOCK_LABEL, UnlockColor)
+                }
+                if (champion.heroAugments.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    LabelChip(HERO_LABEL, HeroColor)
+                }
             }
             val meta = listOfNotNull(
                 champion.cost?.let { "${it}코스트" },
@@ -204,6 +224,50 @@ private fun ChampionHeader(champion: ChampionRow, ready: StatsState.Ready, asset
                     }
                 }
             }
+        }
+    }
+}
+
+/** 이 챔피언 전용 영웅 증강: 그림 · 이름 · 설명. 설명·그림은 도감 증강 행에서 찾는다. */
+@Composable
+private fun HeroAugmentSection(refs: List<CodexRef>, ready: StatsState.Ready, assetBase: String) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("영웅 증강")
+        refs.forEach { ref ->
+            val augment = ready.augmentsById[ref.id]
+            Row(verticalAlignment = Alignment.Top) {
+                CodexIcon(
+                    codexIconUrl(assetBase, augment?.icon),
+                    ref.name,
+                    36.dp,
+                    borderColor = rarityColor(augment?.rarity),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        ref.name.ifBlank { augment?.name ?: ref.id },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = scheme.onSurface,
+                    )
+                    val desc = cleanDesc(augment?.desc.orEmpty())
+                    if (desc.isNotBlank()) {
+                        Text(desc, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 해금 조건: 제목 옆에 시작 레벨, 아래에 조건 문장(여럿이면 한 줄씩, 관계는 문장 그대로). */
+@Composable
+private fun UnlockSection(unlock: ChampionUnlock) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionTitle("해금 조건", trailing = unlock.level?.let { "${it}레벨부터" })
+        unlock.conditions.forEach { condition ->
+            Text(condition, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
         }
     }
 }

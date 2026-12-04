@@ -42,6 +42,7 @@ import com.tftdeck.reader.data.FeedState
 import com.tftdeck.reader.data.SearchAxis
 import com.tftdeck.reader.ui.AppViewModel
 import com.tftdeck.reader.ui.ListBanner
+import com.tftdeck.reader.ui.bucketLabel
 import com.tftdeck.reader.ui.components.DeckCardV2
 import com.tftdeck.reader.ui.components.SectionTitle
 
@@ -121,6 +122,19 @@ fun DeckListScreen(
                     // 아직 인덱스를 만드는 중이다. 필터 때문이라고 안내하면 오해를 부르니 카드 자리만 그린다(L16).
                     items(SKELETON_CARDS) { DeckCardSkeleton() }
                     return@LazyColumn
+                }
+
+                // 새 시즌 초반(랭크 초기화)에는 높은 구간에 판이 거의 없어 조합 덱 등급이 비고 목록이 텅 빈다.
+                // 무엇이 막았는지와 바로 바꿀 곳을 한 줄로 알린다.
+                if (feed.bucketHasNoGames(bucket) && bucket != feed.defaultBucket) {
+                    item(key = "emptyBucket") {
+                        // 한 줄에 다 보이게 짧게(구간 이름은 바로 위 구간 칸에 이미 보인다).
+                        ActionLine(
+                            "시즌 초반이라 판이 아직 적습니다",
+                            "${bucketLabel(feed.defaultBucket)}로 보기",
+                            onClick = { viewModel.setBucket(feed.defaultBucket) },
+                        )
+                    }
                 }
 
                 if (tokens.isNotEmpty() && list.outside > 0) {

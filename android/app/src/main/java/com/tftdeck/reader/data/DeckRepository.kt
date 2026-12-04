@@ -84,6 +84,8 @@ class DeckRepository private constructor(private val context: Context) {
      * 덱 목록을 metatft 조합 중심으로 다시 묶거나 metatft 가 클러스터를 다시 나누면 id 가 바뀐다.
      */
     private fun ready(feed: DeckFeed, syncedAt: Long?, fromBundle: Boolean): FeedState.Ready {
+        // 챔피언 얼굴의 해금·영증 표시. 화면에 올리기 전에 채워야 새 피드의 얼굴이 처음부터 표시를 단다.
+        ChampionMarksStore.update(feed.catalog)
         val mapping = DeckIdMigration.mapping(feed.decks)
         if (mapping.isNotEmpty()) {
             pinnedDeckId?.let { old -> mapping[old]?.let { pinnedDeckId = it } }

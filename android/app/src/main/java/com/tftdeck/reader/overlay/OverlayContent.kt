@@ -156,6 +156,7 @@ fun OverlayContent(
             off = if (gradeFilterOn) offGrades(grades) else emptyList(),
             hiddenByGrade = withoutGrades.size - decks.size,
             hiddenPerGrade = hiddenByGradeCounts(withoutGrades, decks, bucket),
+            noGamesBucket = bucket.takeIf { feed?.bucketHasNoGames(it) == true },
         )
     }
     // 등급 칸을 누르면 앱과 함께 쓰는 조건이 바뀐다. 바뀐 목록은 맨 위부터(기억한 자리를 먼저 지운다).

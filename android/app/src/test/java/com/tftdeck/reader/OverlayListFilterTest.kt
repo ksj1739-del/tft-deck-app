@@ -71,4 +71,13 @@ class OverlayListFilterTest {
         assertTrue(overlayEmptyListMessage(hasTokens = true, off = listOf("C", "D"), hiddenByGrade = 0).contains("지우기 버튼"))
         assertTrue(overlayEmptyListMessage(hasTokens = false, off = emptyList(), hiddenByGrade = 0).contains("숨긴 덱"))
     }
+
+    @Test
+    fun `판이 없는 구간이면 등급·검색보다 구간이 원인이라고 먼저 말한다`() {
+        // 새 시즌 랭크 초기화로 마스터+ 판이 0 이면 목록이 텅 빈다. '숨긴 덱' 안내는 틀린 말이다.
+        val message = overlayEmptyListMessage(
+            hasTokens = false, off = listOf("C", "D"), hiddenByGrade = 2, noGamesBucket = "master",
+        )
+        assertEquals("시즌 초반이라 마스터+ 판이 아직 적습니다 · ⋯ 메뉴에서 구간 바꾸기", message)
+    }
 }

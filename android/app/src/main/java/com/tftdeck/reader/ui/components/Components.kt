@@ -519,6 +519,8 @@ fun UnitPortrait(
     pet: Boolean = false,
     showStar: Boolean = true,
     newMark: Boolean = false,
+    /** 챔피언 id. 주면 해금·영증 표시([ChampionMarkBadges])를 귀퉁이에 단다. */
+    id: String? = null,
 ) {
     val large = size >= 36.dp
     val shape = RoundedCornerShape(if (large) 6.dp else 4.dp)
@@ -570,6 +572,7 @@ fun UnitPortrait(
                     .clearAndSetSemantics { contentDescription = "새로 들어옴" },
             )
         }
+        if (!pet) ChampionMarkBadges(id, size)
     }
 }
 
@@ -670,6 +673,7 @@ fun UnitGrid(
                     star = unit.star,
                     carry = unit.carry || unit.name == highlightUnit,
                     pet = unit.isPet,
+                    id = unit.id,
                 )
             }
         }

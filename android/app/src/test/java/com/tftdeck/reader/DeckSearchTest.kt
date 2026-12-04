@@ -338,8 +338,20 @@ class DeckSearchTest {
     }
 
     private companion object {
-        /** 그날 수집 결과에 없을 수 있는 조건부 필드. 픽스처에만 있어도 되는 이유를 함께 적는다. 지금은 없다. */
-        val FIXTURE_ONLY_PATHS: Set<String> = emptySet()
+        /** 그날 수집 결과에 없을 수 있는 조건부 필드. 픽스처에만 있어도 되는 이유를 함께 적는다. */
+        val FIXTURE_ONLY_PATHS: Set<String> = setOf(
+            // 数据检索器 행이 변형에 붙을 때만 생긴다. 새 세트 첫날(2026-12-04, 세트 19)에는 행 200개가 모두 범위 검사에서
+            // 빠져(옛 세트 판이 섞인 창) 붙은 행이 0 이었다.
+            "decks[].stats.*.precise",
+            "decks[].stats.*.precise.scope",
+            "decks[].stats.*.precise.n",
+            "decks[].stats.*.precise.avg",
+            "decks[].stats.*.precise.top4",
+            "decks[].stats.*.precise.win",
+            "decks[].stats.*.precise.finalLevel",
+            // 추가 편집 덱(moreEditorials)의 단계 보드에 소환물이 있을 때만 생긴다. 세트 19 첫날 편집 덱에는 없었다.
+            "decks[].moreEditorials[].stages[].units[].kind",
+        )
 
         /** 키가 id·이름·구간 같은 값인 맵. 경로에서 '*' 로 접는다. */
         val DYNAMIC_MAPS = setOf(

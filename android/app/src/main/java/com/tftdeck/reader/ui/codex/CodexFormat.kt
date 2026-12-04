@@ -138,7 +138,10 @@ internal fun scopeRegionLabel(key: String): String = when {
 }
 
 internal val RARITY_KEYS = listOf("silver", "gold", "prismatic")
-internal val TAG_KEYS = listOf("econ", "items", "combat", "trait", "scaling", "misc")
+
+/** 증강 선택 단계(metatft 사이트의 단계 보기와 같은 세 칸). */
+internal val AUGMENT_ROUNDS = listOf("2-1", "3-2", "4-2")
+internal val TAG_KEYS = listOf("hero", "econ", "items", "combat", "trait", "scaling", "misc")
 
 /**
  * 아이템 종류 칩. 재료(component)는 조합표와 부품 칩으로 보여 주므로 뺀다.
@@ -156,6 +159,8 @@ internal fun rarityLabel(rarity: String?): String = when (rarity?.lowercase()) {
 }
 
 internal fun tagLabel(tag: String): String = when (tag.lowercase()) {
+    // 특정 챔피언 전용 영웅 증강(세트 19 부터). 수집기가 metatft 'Augment.Category.Hero' 로 단다.
+    "hero" -> "영웅"
     "econ" -> "경제"
     "items" -> "아이템"
     "combat" -> "전투"
@@ -226,6 +231,14 @@ internal fun changedColor(changed: String): Color = when (changed.lowercase()) {
 
 internal val BetterColor = FloaColors.Positive
 internal val WorseColor = FloaColors.Negative
+
+/** 해금 챔피언 표시(세트 19 부터). 버프·너프와 섞이지 않게 중립 보조색. */
+internal const val UNLOCK_LABEL = "해금"
+internal val UnlockColor = FloaColors.Secondary
+
+/** 그 챔피언 전용 영웅 증강이 있는 챔피언 표시(세트 19 부터). 얼굴 귀퉁이 '영' 표시와 같은 포인트 파랑. */
+internal const val HERO_LABEL = "영증"
+internal val HeroColor = FloaColors.Primary
 
 /** 평균 등수 차이 색: 낮아지면(좋아지면) 초록, 높아지면 빨강. */
 internal fun deltaColor(delta: Double?, neutral: Color): Color = when {

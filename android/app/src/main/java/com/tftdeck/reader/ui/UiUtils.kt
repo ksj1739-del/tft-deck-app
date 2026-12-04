@@ -126,6 +126,8 @@ fun costColor(cost: Int?): Color = when (cost) {
     3 -> Color(0xFF6BA8E5)
     4 -> Color(0xFFC77DE0)
     5 -> Color(0xFFE0B348)
+    // 세트 19 의 7코스트(내셔 남작·라칸·소나·스미치). 다른 코스트와 섞이지 않는 밝은 은색.
+    7 -> Color(0xFFDCE4EE)
     else -> Color(0xFF6E7C78)
 }
 

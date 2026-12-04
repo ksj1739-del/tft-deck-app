@@ -38,6 +38,7 @@ import com.tftdeck.reader.data.BuildupPlanner
 import com.tftdeck.reader.data.CatalogIndex
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.Unit as DeckUnit
+import com.tftdeck.reader.ui.components.ChampionMarkBadges
 import com.tftdeck.reader.ui.components.InitialMark
 import com.tftdeck.reader.ui.components.ItemIcons
 import com.tftdeck.reader.ui.components.ThreeStarMark
@@ -99,6 +100,7 @@ internal fun BuildFaces(pick: BuildupPick, deck: Deck, catalog: CatalogIndex?, a
                     pet = catalog?.isPet(face.id) == true || unit?.isPet == true,
                     star = face.star,
                     newMark = face.isNew,
+                    id = face.id,
                 )
                 Spacer(Modifier.width(8.dp))
                 UnitName(name, carry = face.carry, modifier = Modifier.weight(1f))
@@ -127,6 +129,7 @@ internal fun BuildFaces(pick: BuildupPick, deck: Deck, catalog: CatalogIndex?, a
                     pet = catalog?.isPet(face.id) == true || unit?.isPet == true,
                     star = face.star,
                     newMark = face.isNew,
+                    id = face.id,
                 )
             }
         }
@@ -197,6 +200,7 @@ internal fun Face(unit: DeckUnit, assetBase: String, size: Dp, modifier: Modifie
         carry = unit.carry,
         pet = unit.isPet,
         star = unit.star,
+        id = unit.id,
     )
 }
 
@@ -220,6 +224,8 @@ private fun IdFace(
     pet: Boolean = false,
     star: Int = 1,
     newMark: Boolean = false,
+    /** 챔피언 id. 주면 해금·영증 표시를 귀퉁이에 단다([ChampionMarkBadges]). */
+    id: String? = null,
 ) {
     val url = iconUrl(assetBase, icon)
     var loaded by remember(url) { mutableStateOf(false) }
@@ -262,6 +268,8 @@ private fun IdFace(
             )
         }
         if (newMark) NewUnitDot(Modifier.align(Alignment.TopStart))
+        // 해금(자물쇠)·영증('영') 표시. 게임 중에 덱을 노릴지 가를 때 바로 보이게 앱과 같은 표시를 단다.
+        if (!pet) ChampionMarkBadges(id, size)
     }
 }
 

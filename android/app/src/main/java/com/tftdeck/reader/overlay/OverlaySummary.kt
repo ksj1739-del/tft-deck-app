@@ -61,6 +61,8 @@ internal fun DeckSummaryView(
     val style = overlayGradeStyle(deck, gradeBucket, metatftCompared ?: query.metatftCompared)
     val alias = remember(deck) { overlayRowAlias(deck.displayAlias) }
     val line = remember(deck) { overlaySummaryLine(deck) }
+    // 이 덱에 드는 해금 챔피언(세트 19 부터)의 조건. 게임 중에 덱을 노릴지 정하는 데 필요해 요약 바로 아래 한 줄씩 둔다.
+    val unlocks = remember(deck, catalog) { catalog?.let { overlayUnlockLines(deck, it) }.orEmpty() }
     // 레벨 칩: 빌드업(글로벌·중국·작가 단계)이 있는 레벨. 기본 선택 규칙은 덱 상세와 같다.
     val levels = remember(deck) { BuildupPlanner.levels(deck) }
     val defaultLevel = remember(deck, levels) { BuildupPlanner.defaultLevel(deck, levels) }
@@ -84,6 +86,15 @@ internal fun DeckSummaryView(
                     line,
                     color = OverlaySubtext,
                     style = OverlayType.body,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            unlocks.forEach { text ->
+                Text(
+                    text,
+                    color = OverlaySubtext,
+                    style = OverlayType.label,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -138,6 +149,24 @@ internal fun DeckSummaryView(
         }
     }
 }
+
+/**
+ * 덱 보드에 든 해금 챔피언마다 '해금 라칸 · 8레벨부터 · 조건' 한 줄(최대 [UNLOCK_LINES_MAX]줄). catalog 에 해금 조건이 없으면
+ * (해금 챔피언이 없는 덱·옛 피드) 빈 목록.
+ */
+internal fun overlayUnlockLines(deck: Deck, catalog: CatalogIndex): List<String> =
+    deck.units.asSequence()
+        .map { it.id }
+        .distinct()
+        .mapNotNull { id ->
+            val entry = catalog.champions[id] ?: return@mapNotNull null
+            val unlock = entry.unlock?.takeIf { it.conditions.isNotEmpty() } ?: return@mapNotNull null
+            "해금 ${entry.name} · ${unlock.summary}"
+        }
+        .take(UNLOCK_LINES_MAX)
+        .toList()
+
+private const val UNLOCK_LINES_MAX = 2
 
 /** 운영 어휘(MASTER 규칙 8). 이 밖의 말('표준', 'N레벨 완성', 옛 metatft 원문)은 요약에 쓰지 않는다. */
 private val OPERATION = Regex("""빠른 \d+레벨|\d+레벨 리롤|표준 운영|최종 \d+레벨""")

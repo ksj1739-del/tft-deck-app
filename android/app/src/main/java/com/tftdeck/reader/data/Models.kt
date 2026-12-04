@@ -26,6 +26,9 @@ data class DeckFeed(
     /** 수집기가 기본으로 표시한 구간. 표시가 없으면 골드~에메랄드. */
     val defaultBucket: String
         get() = buckets.entries.firstOrNull { it.value.default }?.key ?: DeckKeys.DEFAULT_BUCKET
+
+    /** 새 시즌 초반 랭크 초기화로 이 구간 metatft 판이 아직 거의 없다(조합 덱 등급이 비어 목록이 텅 빈다). */
+    fun bucketHasNoGames(bucket: String): Boolean = buckets[bucket]?.metaGradeCuts?.tooFewGames == true
 }
 
 /** 저장소와 단위 테스트가 같은 규칙으로 읽도록 파서 설정을 한 곳에 둔다. */
@@ -147,7 +150,25 @@ data class BucketMeta(
     val groups: Int = 0,
     val variants: Int = 0,
     val default: Boolean = false,
+    /** metatft 조합 덱 등급 기준. 여기서는 그 구간 판 수와 '아직 판이 없다'(새 시즌 랭크 초기화) 표시만 읽는다. */
+    val metaGradeCuts: MetaBucketInfo? = null,
 )
+
+@Serializable
+data class MetaBucketInfo(
+    val boards: Long? = null,
+    /** 조합 덱 등급을 매기는 표본 문턱(판 수). 총 판 수가 이보다 적으면 그 구간에는 등급 받는 덱이 하나도 없다. */
+    val minSample: Int? = null,
+    /** 새 시즌 초반 랭크 초기화로 이 구간 metatft 판이 표본 문턱보다 적다(수집기 metatft_comps.fetch_scope). */
+    val empty: Boolean = false,
+) {
+    /**
+     * 등급 받는 조합 덱이 나올 수 없는 구간. 수집기 empty 는 클러스터 행이 하나도 없을 때만 서므로(마스터+ 0판),
+     * 행은 있어도 총 판이 문턱 미만인 구간(2026-12-04 다이아+ 320판)도 여기서 함께 잡는다.
+     */
+    val tooFewGames: Boolean
+        get() = empty || (boards != null && minSample != null && boards < minSample)
+}
 
 /**
  * 비교 스코프의 표본 규모. metatft 스코프(glob_plat/kr_plat/kr_master)는 boards·updatedAt 을,
@@ -934,6 +955,18 @@ data class CatalogEntry(
     val kind: String? = null,
     /** 증강 설명. 계약에는 없지만 들어오면 검색에 쓴다. */
     val desc: String? = null,
+    /** 해금 챔피언(세트 19 부터)이면 해금 조건. 도감 champions.json 의 unlock 과 같은 꼴이다. */
+    val unlock: ChampionUnlock? = null,
+    /** 이 챔피언 전용 영웅 증강(세트 19 부터 일부 챔피언). 없으면 빈 목록. */
+    val heroAugments: List<HeroAugmentRef> = emptyList(),
+)
+
+/** 챔피언 전용 영웅 증강. [icon] 은 절대 주소다(얼굴 귀퉁이에 작게 그릴 때 assetBase 없이 쓴다). */
+@Serializable
+data class HeroAugmentRef(
+    val id: String = "",
+    val name: String = "",
+    val icon: String? = null,
 )
 
 /** id로 catalog 를 찾는 지도. 피드마다 한 번 만들어 선형 탐색을 없앤다. */

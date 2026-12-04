@@ -93,7 +93,7 @@ private fun ChampionFilters(filter: ChampionFilter, traitOptions: List<CodexRef>
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterLabel("코스트")
-            (1..5).forEach { cost ->
+            CHAMPION_COSTS.forEach { cost ->
                 FilterChip(
                     selected = cost in filter.costs,
                     onClick = { viewModel.toggleChampionCost(cost) },
@@ -101,6 +101,11 @@ private fun ChampionFilters(filter: ChampionFilter, traitOptions: List<CodexRef>
                     leadingIcon = { ColorDot(costColor(cost)) },
                 )
             }
+            FilterChip(
+                selected = filter.unlockOnly,
+                onClick = viewModel::toggleChampionUnlock,
+                label = { Text(UNLOCK_LABEL) },
+            )
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -182,6 +187,9 @@ private fun TraitDropdown(
 
 private const val ALL_TRAITS = "전체 특성"
 
+/** 코스트 필터 칸. 세트 19 에 7코스트(내셔 남작·라칸·소나·스미치)가 생겼다. */
+private val CHAMPION_COSTS = listOf(1, 2, 3, 4, 5, 7)
+
 @Composable
 private fun ChampionListItem(row: ChampionListRow, assetBase: String, onClick: () -> Unit) {
     val champion = row.champion
@@ -198,14 +206,25 @@ private fun ChampionListItem(row: ChampionListRow, assetBase: String, onClick: (
         CodexIcon(codexIconUrl(assetBase, champion.icon), champion.name, 32.dp, borderColor = costColor(champion.cost))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                champion.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    champion.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (champion.unlock != null) {
+                    Spacer(Modifier.width(6.dp))
+                    LabelChip(UNLOCK_LABEL, UnlockColor)
+                }
+                if (champion.heroAugments.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    LabelChip(HERO_LABEL, HeroColor)
+                }
+            }
             val traits = champion.traits.joinToString(" · ") { it.name }
             if (traits.isNotBlank()) {
                 Text(

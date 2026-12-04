@@ -114,6 +114,8 @@ enum class ChampionSort(val key: String, val label: String) {
 
 data class ChampionFilter(
     val costs: Set<Int> = emptySet(),
+    /** 해금 챔피언만(세트 19 부터). */
+    val unlockOnly: Boolean = false,
     val traitId: String? = null,
     val sort: ChampionSort = ChampionSort.GRADE,
     val query: String = "",
@@ -170,6 +172,8 @@ data class ItemListRow(
 
 data class AugmentFilter(
     val rarity: String? = null,
+    /** 선택 단계('2-1'·'3-2'·'4-2'). null 이면 전부. */
+    val round: String? = null,
     val tag: String? = null,
     val query: String = "",
 )
@@ -273,6 +277,7 @@ object CodexQuery {
         val rows = file.champions
             .distinctBy { it.id }
             .filter { filter.costs.isEmpty() || it.cost in filter.costs }
+            .filter { !filter.unlockOnly || it.unlock != null }
             .filter { champion -> filter.traitId == null || champion.traits.any { it.id == filter.traitId } }
             .filter { CodexSearch.matches(filter.query, it.name, it.nameEn) }
             .map { champion ->
@@ -424,6 +429,7 @@ object CodexQuery {
         val scored = file.augments
             .distinctBy { it.id }
             .filter { filter.rarity == null || it.rarity.equals(filter.rarity, ignoreCase = true) }
+            .filter { filter.round == null || filter.round in it.rounds }
             .filter { filter.tag == null || filter.tag in it.tags }
             .mapNotNull { augment ->
                 CodexSearch.score(filter.query, augment.name, augment.nameEn, augment.desc)?.let { augment to it }

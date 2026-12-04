@@ -77,6 +77,8 @@ class CodexViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleChampionCost(cost: Int) = _championFilter.update { it.copy(costs = it.costs.toggle(cost)) }
 
+    fun toggleChampionUnlock() = _championFilter.update { it.copy(unlockOnly = !it.unlockOnly) }
+
     fun setChampionTrait(traitId: String?) = _championFilter.update { it.copy(traitId = traitId) }
 
     fun setChampionQuery(text: String) = _championFilter.update { it.copy(query = text) }
@@ -164,6 +166,12 @@ class CodexViewModel(app: Application) : AndroidViewModel(app) {
     fun setAugmentRarity(rarity: String?) = _augmentFilter.update { it.copy(rarity = rarity) }
 
     fun setAugmentTag(tag: String?) = _augmentFilter.update { it.copy(tag = tag) }
+
+    fun setAugmentRound(round: String?) = _augmentFilter.update { it.copy(round = round) }
+
+    /** 도감 증강에 선택 단계(rounds) 정보가 있나 — 옛 피드에는 없어 단계 칸을 그리지 않는다. */
+    fun augmentRoundsAvailable(): Boolean =
+        (stats.state.value as? StatsState.Ready)?.augments?.augments?.any { it.rounds.isNotEmpty() } == true
 
     fun setAugmentQuery(text: String) = _augmentFilter.update { it.copy(query = text) }
 

@@ -278,6 +278,7 @@ private fun Face(unit: DeckUnit, assetBase: String, size: Dp, highlighted: Boole
             star = unit.star,
             carry = unit.carry,
             pet = unit.isPet,
+            id = unit.id,
         )
         if (highlighted) {
             Box(
@@ -308,6 +309,7 @@ private fun RestFaces(units: List<DeckUnit>, assetBase: String, modifier: Modifi
                     star = unit.star,
                     carry = unit.carry,
                     pet = unit.isPet,
+                    id = unit.id,
                 )
             }
             if (extra > 0) MoreFaces(extra)
@@ -479,6 +481,7 @@ fun FaceRow(
                 pet = face.pet,
                 showStar = showStars,
                 newMark = face.newMark,
+                id = face.id,
             )
         }
     }

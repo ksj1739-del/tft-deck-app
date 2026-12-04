@@ -72,6 +72,7 @@ import com.tftdeck.reader.data.BuildupOrigin
 import com.tftdeck.reader.data.BuildupPick
 import com.tftdeck.reader.data.BuildupPlanner
 import com.tftdeck.reader.data.Catalog
+import com.tftdeck.reader.data.CatalogEntry
 import com.tftdeck.reader.data.CatalogIndex
 import com.tftdeck.reader.data.CellStat
 import com.tftdeck.reader.data.CounterDeck
@@ -204,6 +205,7 @@ fun DeckDetailScreen(
             )
 
             CarriesSection(deck, catalog, assetBase)
+            UnlocksSection(deck, catalog)
             BuildupSection(deck, catalog, assetBase)
             AugmentsSection(deck, assetBase)
             BoardSection(deck, assetBase)
@@ -587,6 +589,37 @@ private fun PinnedBar(alias: String, onCopy: (() -> Unit)?) {
  * 캐리별 아이템 3개 + 대체 아이템(예전 '아이템 배분'), 3성 목표(예전 '핵심 유닛' 칩에서 쓸모 있던 값 하나, D11),
  * 조합 재료 우선순위. 캐리가 아닌 아이템 착용자는 접어 둔다.
  */
+/**
+ * 이 덱에 드는 해금 챔피언(세트 19 부터: 상점에 바로 나오지 않고 그 판에서 조건을 채우면 열린다)과 해금 조건.
+ * 덱을 노리기 전에 알아야 할 것이라 캐리 바로 아래에 둔다. 해금 챔피언이 없으면 그리지 않는다.
+ */
+@Composable
+private fun UnlocksSection(deck: Deck, catalog: CatalogIndex) {
+    val locked = remember(deck, catalog) { DeckDetailLogic.unlockChampions(deck, catalog) }
+    if (locked.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    SectionTitle("해금 필요")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        locked.forEach { entry ->
+            Row {
+                Text(
+                    entry.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    entry.unlock?.summary.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CarriesSection(deck: Deck, catalog: CatalogIndex, assetBase: String) {
@@ -638,7 +671,7 @@ private fun CarriesSection(deck: Deck, catalog: CatalogIndex, assetBase: String)
                                 .background(scheme.surfaceVariant)
                                 .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         ) {
-                            UnitPortrait(unit.icon, unit.name, unit.cost, assetBase, 24.dp, showStar = false, pet = unit.isPet)
+                            UnitPortrait(unit.icon, unit.name, unit.cost, assetBase, 24.dp, showStar = false, pet = unit.isPet, id = unit.id)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 "${unit.name} ${formatPct(star3[unit.id])}",
@@ -660,7 +693,7 @@ private fun ItemHolderRow(unit: DeckUnit, assetBase: String, large: Boolean, sta
     val face = if (large) 36.dp else 28.dp
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            UnitPortrait(unit.icon, unit.name, unit.cost, assetBase, face, star = unit.star, carry = unit.carry, pet = unit.isPet)
+            UnitPortrait(unit.icon, unit.name, unit.cost, assetBase, face, star = unit.star, carry = unit.carry, pet = unit.isPet, id = unit.id)
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier.weight(1f),
@@ -1265,6 +1298,17 @@ internal object DeckDetailLogic {
     const val STAR3_TARGET = 0.30
 
     const val AUTHOR_TAG = "작가"
+
+    /**
+     * 덱 보드(최종)에 든 해금 챔피언의 catalog 항목. 보드 순서를 지키고 같은 챔피언은 한 번만.
+     * catalog 에 해금 조건(unlock)이 있는 챔피언만 — 소환물·옛 피드(해금 정보 없음)는 빈 목록이 된다.
+     */
+    fun unlockChampions(deck: Deck, catalog: CatalogIndex): List<CatalogEntry> =
+        deck.units.asSequence()
+            .map { it.id }
+            .distinct()
+            .mapNotNull { id -> catalog.champions[id]?.takeIf { it.unlock?.conditions?.isNotEmpty() == true } }
+            .toList()
     const val AUTHOR_ALT_TAG = "작가 차선"
 
     /** 증강 고른 시점. AugmentStat.stage 의 순서와 같다. */

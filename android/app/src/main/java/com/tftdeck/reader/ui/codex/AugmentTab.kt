@@ -241,6 +241,25 @@ private fun AugmentFilters(filter: AugmentFilter, viewModel: CodexViewModel) {
                 )
             }
         }
+        // 선택 단계(metatft 사이트의 2-1·3-2·4-2 보기). 단계 정보가 있는 피드에서만 그린다.
+        if (viewModel.augmentRoundsAvailable()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterLabel("단계")
+                AUGMENT_ROUNDS.forEach { round ->
+                    FilterChip(
+                        selected = filter.round == round,
+                        onClick = { viewModel.setAugmentRound(if (filter.round == round) null else round) },
+                        label = { Text(round) },
+                    )
+                }
+            }
+        }
         Row(
             Modifier
                 .fillMaxWidth()

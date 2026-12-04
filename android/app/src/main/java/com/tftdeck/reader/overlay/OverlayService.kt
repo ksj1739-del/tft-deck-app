@@ -863,6 +863,12 @@ class OverlayService : android.app.Service(), LifecycleOwner, ViewModelStoreOwne
             // 키보드를 피해 올린 창은 손가락을 그대로 따라간다(검색 중 gravity 는 왼쪽 위). 끝나면 옮긴 칩 자리 기준으로 돌아간다.
             params.x += stepX
             params.y += stepY
+            // placeWindow 는 '바뀐 것만' 창에 반영하는데, 여기서 params 를 먼저 고쳐 늘 변화 없음으로 보여 검색 중에는
+            // 창이 손가락을 따라오지 않다가 검색이 끝날 때 한 번에 뛰었다. 화면 안으로 맞춘 뒤 바로 반영한다.
+            val root = overlayRoot ?: return
+            computePlacement(params, root)
+            runCatching { windowManager.updateViewLayout(root, params) }
+            return
         }
         placeWindow()
     }
