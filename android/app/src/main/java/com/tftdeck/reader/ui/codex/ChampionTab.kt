@@ -52,12 +52,13 @@ fun ChampionTab(viewModel: CodexViewModel, onOpenChampion: (String) -> Unit) {
     val table by viewModel.championTable.collectAsState()
     val filter by viewModel.championFilter.collectAsState()
     val traitOptions by viewModel.championTraitOptions.collectAsState()
+    val costOptions by viewModel.championCostOptions.collectAsState()
     val assetBase by viewModel.assetBase.collectAsState()
     val current = table
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "filters", contentType = "filters") {
-            ChampionFilters(filter, traitOptions, viewModel)
+            ChampionFilters(filter, costOptions, traitOptions, viewModel)
         }
         stickyHeader(key = "header", contentType = "header") {
             CodexTableHeader(firstLabel = "챔피언")
@@ -78,7 +79,12 @@ fun ChampionTab(viewModel: CodexViewModel, onOpenChampion: (String) -> Unit) {
 }
 
 @Composable
-private fun ChampionFilters(filter: ChampionFilter, traitOptions: List<CodexRef>, viewModel: CodexViewModel) {
+private fun ChampionFilters(
+    filter: ChampionFilter,
+    costOptions: List<Int>,
+    traitOptions: List<CodexRef>,
+    viewModel: CodexViewModel,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -93,7 +99,7 @@ private fun ChampionFilters(filter: ChampionFilter, traitOptions: List<CodexRef>
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterLabel("코스트")
-            CHAMPION_COSTS.forEach { cost ->
+            costOptions.forEach { cost ->
                 FilterChip(
                     selected = cost in filter.costs,
                     onClick = { viewModel.toggleChampionCost(cost) },
@@ -186,9 +192,6 @@ private fun TraitDropdown(
 }
 
 private const val ALL_TRAITS = "전체 특성"
-
-/** 코스트 필터 칸. 세트 19 에 7코스트(내셔 남작·라칸·소나·스미치)가 생겼다. */
-private val CHAMPION_COSTS = listOf(1, 2, 3, 4, 5, 7)
 
 @Composable
 private fun ChampionListItem(row: ChampionListRow, assetBase: String, onClick: () -> Unit) {

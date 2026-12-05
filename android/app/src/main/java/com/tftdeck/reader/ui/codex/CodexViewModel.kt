@@ -101,6 +101,12 @@ class CodexViewModel(app: Application) : AndroidViewModel(app) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** 코스트 칩 목록(이번 도감에 있는 코스트). */
+    val championCostOptions: StateFlow<List<Int>> = stats.state
+        .map { state -> (state as? StatsState.Ready)?.let { CodexQuery.championCostOptions(it.champions) }.orEmpty() }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     // -- 특성 -----------------------------------------------------------------
 
     private val _traitFilter = MutableStateFlow(TraitFilter())

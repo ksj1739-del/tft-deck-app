@@ -477,15 +477,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_syncing.value) return
         viewModelScope.launch {
             _syncing.value = true
-            val deckMessage = when (val outcome = repository.sync(force = true)) {
-                is SyncResult.Updated -> {
-                    // 사용자에게 보이는 패치는 글로벌 표기(18.2)다. 중국 패치 번호(16.18)는 체계가 다르다(규칙 7).
-                    val patch = currentFeed?.version?.patchGlobal?.takeIf { it.isNotBlank() } ?: outcome.patch
-                    "덱 데이터를 새로고침했습니다 (패치 $patch)"
-                }
-                SyncResult.UpToDate -> "이미 최신 데이터입니다"
-                is SyncResult.Failed -> "새로고침하지 못했습니다 · ${outcome.reason}"
-            }
+            val outcome = repository.sync(force = true)
+            val deckMessage = refreshMessage(outcome, currentFeed?.version, System.currentTimeMillis())
             // 같은 버튼으로 도감 통계와 아이콘 팩도 받는다(하루 한 번 도는 워커와 같은 범위).
             // 둘은 실패해도 기존 파일을 그대로 쓰므로, 새로 받은 것만 덧붙여 알린다.
             val extras = buildList {
@@ -648,6 +641,12 @@ sealed interface ListBanner {
 
     /** 마지막 확인이 36시간보다 오래됐다. [hours] 는 데이터가 만들어진 뒤 지난 시간. */
     data class Stale(val hours: Long) : ListBanner
+
+    /**
+     * 앱은 제때 확인했는데 받은 데이터 자체가 3일 넘게 묵었다 — 매일 도는 수집 봇이 멈춘 것이다(2026-10-27~12-03 처럼).
+     * [hours] 는 데이터가 만들어진 뒤 지난 시간.
+     */
+    data class SourceStale(val hours: Long) : ListBanner
 }
 
 /** 목록 조회 조건 한 벌(저장된 조건 + 화면 상태). [buildDeckList] 의 입력. */
@@ -774,8 +773,17 @@ internal fun queryIsModified(
 internal const val STALE_AFTER_MS = 36L * 60 * 60 * 1000
 
 /**
- * 배너 상태. 우선순위: 받는 중 → 마지막 동기화 실패 → 한 번도 확인 못 한 동봉 데이터 → 36시간 넘게 확인 못 함 → 없음.
+ * 데이터 자체가 묵었다고 보는 기준(생성 시각부터). 봇은 매일 한 번 돌고 성공하면 늘 새 생성 시각으로 커밋한다.
+ * 정상일 때 가장 묵는 경우는 봇 간격 24h + cron 지연(12-05 는 6시간 늦었다) + 앱 워커 24h ≈ 54h 라,
+ * 봇이 이틀 넘게 연달아 실패해야 넘는 72시간으로 둔다. 출시 당일 신호가 아니라 3일 넘게 멈췄을 때의 안전망이다.
+ */
+internal const val SOURCE_STALE_AFTER_MS = 72L * 60 * 60 * 1000
+
+/**
+ * 배너 상태. 우선순위: 받는 중 → 마지막 동기화 실패 → 한 번도 확인 못 한 동봉 데이터 → 36시간 넘게 확인 못 함
+ * → 확인은 했는데 데이터가 72시간 넘게 묵음 → 없음.
  * 동봉 데이터라도 이번 실행에서 원격과 같다고 확인했으면(lastSyncedAt 있음) '앱에 담긴 데이터' 배너를 띄우지 않는다.
+ * 생성 시각을 모르거나(빈 값·읽을 수 없음·기기 시계보다 미래) 확인한 적이 없으면 '묵음'이라고 말하지 않는다.
  */
 internal fun listBannerFor(
     fromBundle: Boolean,
@@ -790,16 +798,42 @@ internal fun listBannerFor(
     fromBundle && lastSyncedAt == null -> ListBanner.Bundled(version.patchGlobal.ifBlank { version.patch })
     lastSyncedAt != null && now - lastSyncedAt > STALE_AFTER_MS ->
         ListBanner.Stale(dataAgeHours(version.generatedAt, lastSyncedAt, now))
+    lastSyncedAt != null && isSourceStale(version, now) ->
+        ListBanner.SourceStale(dataAgeHours(version.generatedAt, lastSyncedAt, now))
     else -> null
 }
 
-/** 데이터 나이(시간). 수집기가 적은 생성 시각을 쓰고, 읽을 수 없으면 마지막 확인 시각으로 잰다. */
-private fun dataAgeHours(generatedAt: String, lastSyncedAt: Long, now: Long): Long {
-    val made = generatedAt.takeIf { it.isNotBlank() }
+/** 받은 데이터가 생성 시각부터 [SOURCE_STALE_AFTER_MS] 넘게 묵었다. 생성 시각을 모르면 false. */
+internal fun isSourceStale(version: FeedVersion?, now: Long): Boolean {
+    val made = version?.let { generatedAtMillis(it.generatedAt, now) } ?: return false
+    return now - made > SOURCE_STALE_AFTER_MS
+}
+
+/**
+ * 새로고침 결과 안내(스낵바). [version] 은 새로고침 뒤 보여 주는 데이터.
+ * 강제 갱신은 같은 내용도 다시 받아 Updated 가 되므로, 받은 데이터 자체가 묵었으면 결과와 상관없이 서버(수집 봇) 쪽에
+ * 새 데이터가 없다고 알린다 — '새로고침했습니다'나 '이미 최신'은 앱 문제로 오해하게 하고 배너의 '수집 지연'과도 어긋난다.
+ */
+internal fun refreshMessage(outcome: SyncResult, version: FeedVersion?, now: Long): String = when {
+    outcome is SyncResult.Failed -> "새로고침하지 못했습니다 · ${outcome.reason}"
+    isSourceStale(version, now) -> "서버에도 아직 새 데이터가 없습니다"
+    outcome is SyncResult.Updated -> {
+        // 사용자에게 보이는 패치는 글로벌 표기(18.2)다. 중국 패치 번호(16.18)는 체계가 다르다(규칙 7).
+        val patch = version?.patchGlobal?.takeIf { it.isNotBlank() } ?: outcome.patch
+        "덱 데이터를 새로고침했습니다 (패치 $patch)"
+    }
+    else -> "이미 최신 데이터입니다"
+}
+
+/** 생성 시각(UTC ISO-8601)을 밀리초로. 비었거나 읽을 수 없거나 [now] 보다 미래면 null. */
+private fun generatedAtMillis(generatedAt: String, now: Long): Long? =
+    generatedAt.takeIf { it.isNotBlank() }
         ?.let { runCatching { java.time.Instant.parse(it.trim()).toEpochMilli() }.getOrNull() }
         ?.takeIf { it <= now }
-    return (now - (made ?: lastSyncedAt)) / HOUR_MS
-}
+
+/** 데이터 나이(시간). 수집기가 적은 생성 시각을 쓰고, 읽을 수 없으면 마지막 확인 시각으로 잰다. */
+private fun dataAgeHours(generatedAt: String, lastSyncedAt: Long, now: Long): Long =
+    (now - (generatedAtMillis(generatedAt, now) ?: lastSyncedAt)) / HOUR_MS
 
 private const val HOUR_MS = 60L * 60 * 1000
 

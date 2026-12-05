@@ -544,6 +544,8 @@ internal fun listBannerText(banner: ListBanner): Pair<String, String?> = when (b
         (if (banner.patch.isBlank()) "앱에 담긴 데이터" else "앱에 담긴 데이터(패치 ${banner.patch})") to "새로고침"
     is ListBanner.Stale ->
         (if (banner.hours < 72) "${banner.hours}시간 전 데이터" else "${banner.hours / 24}일 전 데이터") to "새로고침"
+    // 서버 쪽 수집이 멈춘 경우. 봇이 그사이 살아났을 수 있어 새로고침은 그대로 둔다(같으면 '서버에도 아직 없다'고 답한다).
+    is ListBanner.SourceStale -> "${banner.hours / 24}일 전 데이터 · 수집 지연" to "새로고침"
 }
 
 /** 도감 상세가 있는 검색 축. 조합 재료는 아이템 도감의 일부라 단추를 달지 않는다. */

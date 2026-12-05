@@ -119,17 +119,24 @@ fun traitStyleColor(style: Int): Color = when (style) {
     else -> Color(0xFF8FA29C)
 }
 
-/** 챔피언 코스트 색. 게임 안 상점 색과 같은 순서를 따른다. */
+/**
+ * 챔피언 코스트 색. 게임 안 상점 색과 같은 순서를 따른다. 오버레이는 같은 코스트를 [com.tftdeck.reader.overlay.costTint] 로
+ * 따로 칠한다 — 새 코스트가 생기면 둘 다 넣는다(테스트가 동봉 데이터의 코스트를 둘 다 칠하는지 본다).
+ */
 fun costColor(cost: Int?): Color = when (cost) {
     1 -> Color(0xFF9AA8A4)
     2 -> Color(0xFF4FC2A3)
     3 -> Color(0xFF6BA8E5)
     4 -> Color(0xFFC77DE0)
     5 -> Color(0xFFE0B348)
-    // 세트 19 의 7코스트(내셔 남작·라칸·소나·스미치). 다른 코스트와 섞이지 않는 밝은 은색.
-    7 -> Color(0xFFDCE4EE)
-    else -> Color(0xFF6E7C78)
+    // 세트 19 의 7코스트(내셔 남작·라칸·소나·스미치). 게임 안에서 연보라로 보인다는 사용자 말에 따라 예전 은색을
+    // 바꿨다(2026-12-05). 4코스트 보라보다 밝아 작은 테두리에서도 밝기로 갈린다. metatft 는 7코스트를 5코스트 금색으로 칠한다.
+    7 -> Color(0xFFCDB4FF)
+    else -> COST_COLOR_UNKNOWN
 }
+
+/** 색을 정하지 않은 코스트(소환물의 0, 다음 세트의 새 코스트). 1코스트보다 어두운 회색. */
+internal val COST_COLOR_UNKNOWN = Color(0xFF6E7C78)
 
 /**
  * 구간 키의 한국어 이름. 피드에 label 이 비어 있어도 같은 이름이 나오도록 앱에도 둔다.

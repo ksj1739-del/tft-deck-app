@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -83,6 +85,14 @@ fun DeckListScreen(
 
         is FeedState.Ready -> {
             val feed = current.feed
+            // 배너는 목록 첫 항목이다. 목록이 먼저 그려진 뒤 배너가 생기면 LazyColumn 이 보던 첫 항목(조작부)을 key 로 붙잡아
+            // 배너가 화면 위로 밀려나 당겨 보기 전에는 안 보였다(1.3.3 에뮬레이터에서 확인). 맨 위를 보고 있을 때만 배너까지 올린다.
+            val scroll = rememberLazyListState()
+            LaunchedEffect(banner != null) {
+                if (banner != null && scroll.firstVisibleItemIndex <= 1 && scroll.firstVisibleItemScrollOffset == 0) {
+                    scroll.scrollToItem(0)
+                }
+            }
             val card: @Composable (Deck, String?) -> Unit = { deck, highlight ->
                 DeckCardV2(
                     deck = deck,
@@ -102,6 +112,7 @@ fun DeckListScreen(
             val off = DeckKeys.GRADE_FILTER_ALL.filter { it !in grades }
 
             LazyColumn(
+                state = scroll,
                 contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

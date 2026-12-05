@@ -90,15 +90,23 @@ internal object OverlayType {
 /** 고정폭 숫자. 숫자가 바뀌어도 폭이 흔들리지 않는다. */
 private const val TNUM = "tnum"
 
-/** 오버레이용 코스트 테두리 색. 어두운 배경 위에서 읽히도록 앱 테마와 따로 둔다. */
+/**
+ * 오버레이용 코스트 테두리 색. 어두운 배경 위에서 읽히도록 앱 테마([com.tftdeck.reader.ui.costColor])와 따로 둔다.
+ * 새 코스트가 생기면 앱 쪽과 함께 넣는다.
+ */
 internal fun costTint(cost: Int?): Color = when (cost) {
     1 -> Color(0xFF6E7C78)
     2 -> Color(0xFF3E9E86)
     3 -> Color(0xFF4E82B4)
     4 -> Color(0xFF9A5FB0)
     5 -> Color(0xFFC69A3C)
-    else -> Color(0xFF4A5450)
+    // 7코스트 연보라. 1.3.2 까지 빠져 있어 오버레이에서만 회색 테였다. 4코스트(9A5FB0)보다 밝게 둬 1.5dp 테에서도 갈린다.
+    7 -> Color(0xFFB4A2E6)
+    else -> COST_TINT_UNKNOWN
 }
+
+/** 색을 정하지 않은 코스트의 오버레이 테. */
+internal val COST_TINT_UNKNOWN = Color(0xFF4A5450)
 
 /**
  * 등급 글자 색(접힌 칩·머리줄). 통계 등급·편집 등급 모두 [gradeColor] — 편집 등급은 색이 아니라 모양으로 가른다

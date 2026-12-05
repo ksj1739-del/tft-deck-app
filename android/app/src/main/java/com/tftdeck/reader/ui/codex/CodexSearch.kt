@@ -320,6 +320,13 @@ object CodexQuery {
             .distinctBy { it.id }
             .sortedBy { it.name }
 
+    /**
+     * 챔피언 탭 코스트 칩: 이번 도감에 있는 코스트를 오름차순으로. 예전엔 1~5·7 로 박아 두어 세트가 바뀌면
+     * 없는 칩이 남거나 새 코스트 칩이 빠졌다. 0(소환물 등)과 모르는 값은 뺀다.
+     */
+    fun championCostOptions(file: ChampionsFile): List<Int> =
+        file.champions.mapNotNull { it.cost }.filter { it > 0 }.distinct().sorted()
+
     // -- 특성 -----------------------------------------------------------------
 
     fun traitTable(file: TraitsFile, preferredScope: String, filter: TraitFilter): CodexTable<TraitListRow> {
