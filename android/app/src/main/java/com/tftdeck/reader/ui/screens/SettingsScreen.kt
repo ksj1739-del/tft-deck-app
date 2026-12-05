@@ -127,7 +127,8 @@ fun SettingsScreen(
                 // 켜면 '게임 위에 띄우기' 시트(TFT 열고 띄우기·홈 화면에 띄우기)가 열린다. 스위치는 실제로 떠 있는지를 따른다.
                 SettingSwitchRow(
                     title = "오버레이 표시",
-                    subtitle = "칩을 누르면 덱 목록이 펼쳐지고 어디로든 끌어 옮길 수 있습니다",
+                    // 칩 동작(OverlayChip): 누르면 마지막 상태(보던 덱 요약), 길게 누르면 덱 목록(B10).
+                    subtitle = "칩을 누르면 보던 덱, 길게 누르면 덱 목록이 펼쳐지고 어디로든 끌어 옮길 수 있습니다",
                     checked = overlayRunning,
                     onCheckedChange = onToggleOverlay,
                 )
@@ -313,8 +314,8 @@ private fun AppInfo(ready: FeedState.Ready?) {
         }
 
         Text(
-            "덱 통계는 lol.qq.com/tft, 챔피언·아이템 통계와 전적은 metatft.com, 한국어 이름과 아이콘은 Community Dragon 에서 " +
-                "가져오며 Riot Games 가 보증하거나 후원하는 앱이 아닙니다",
+            "덱은 metatft.com 조합 덱과 lol.qq.com/tft 중국 한정 덱, 챔피언·아이템 통계와 전적은 metatft.com, " +
+                "한국어 이름과 아이콘은 Community Dragon 에서 가져오며 Riot Games 가 보증하거나 후원하는 앱이 아닙니다",
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),

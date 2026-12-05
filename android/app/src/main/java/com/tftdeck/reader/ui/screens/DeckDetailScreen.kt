@@ -88,6 +88,7 @@ import com.tftdeck.reader.data.LevelShare
 import com.tftdeck.reader.data.Stage
 import com.tftdeck.reader.data.TeamCode
 import com.tftdeck.reader.data.Variant
+import com.tftdeck.reader.data.displayTrend
 import com.tftdeck.reader.data.itemNameParts
 import com.tftdeck.reader.data.withEditorial
 import com.tftdeck.reader.data.Unit as DeckUnit
@@ -342,7 +343,8 @@ private fun TitleRow(deck: Deck, bucket: String, stats: DeckStats?) {
             if (deck.isOnlyInChina) TextBadge("중국")
             // 등급이 없거나(표본 부족) 이 구간 표본이 300판 미만이면 한 번만 알린다(D1: 표본은 경고로만).
             if (grade == null || DeckDetailLogic.thinSample(stats)) TextBadge("표본 적음")
-            TrendGlyph(stats?.trend)
+            // 카드·'상승' 정렬과 같은 추세 규칙(B6). 근거(변화 값과 문턱)는 ⓘ 출처 시트에 있다.
+            TrendGlyph(stats?.displayTrend())
         }
         Spacer(Modifier.width(8.dp))
         Text(

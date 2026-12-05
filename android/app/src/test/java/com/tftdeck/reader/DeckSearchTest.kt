@@ -530,8 +530,9 @@ class DeckFeedV2Test {
         assertEquals(listOf(ELDER, APHELIOS, YORICK, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.GRADE, goldem)))
         // 픽률 내림차순
         assertEquals(listOf(APHELIOS, ELDER, YORICK, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.PICK, goldem)))
-        // 상승: trend up 먼저, 그다음 평균 등수 변화가 작은 순
-        assertEquals(listOf(APHELIOS, YORICK, ELDER, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.RISING, goldem)))
+        // 상승: ▲(카드와 같은 규칙, 평균 등수 0.3등 이상 좋아짐) 먼저, 그다음 평균 등수 변화가 작은 순.
+        // 표본 데이터는 셋 다 0.3 미만이라(−0.2·−0.12·−0.1) 수집기 trend(up)와 상관없이 변화 순이다(B6).
+        assertEquals(listOf(YORICK, APHELIOS, ELDER, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.RISING, goldem)))
         // 표본 내림차순
         assertEquals(listOf(ELDER, APHELIOS, YORICK, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.SAMPLE, goldem)))
 
@@ -550,7 +551,7 @@ class DeckFeedV2Test {
         assertEquals(listOf(APHELIOS, ELDER, YORICK, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.GRADE, goldem, reversed = true)))
         // 픽률 낮은순·하락·표본 적은순. 통계가 없는 편집 독립 덱은 어느 방향이든 끝이다.
         assertEquals(listOf(YORICK, ELDER, APHELIOS, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.PICK, goldem, reversed = true)))
-        assertEquals(listOf(ELDER, YORICK, APHELIOS, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.RISING, goldem, reversed = true)))
+        assertEquals(listOf(ELDER, APHELIOS, YORICK, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.RISING, goldem, reversed = true)))
         assertEquals(listOf(YORICK, APHELIOS, ELDER, EDITORIAL), ids(DeckSearch.sort(all, DeckSortMode.SAMPLE, goldem, reversed = true)))
 
         // 칩 누름: 고른 칩은 방향만 바꾸고, 다른 칩은 그 정렬의 기본 방향으로 시작한다.

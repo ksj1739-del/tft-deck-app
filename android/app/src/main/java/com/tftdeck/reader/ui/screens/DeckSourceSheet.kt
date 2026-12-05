@@ -28,17 +28,22 @@ import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckFeed
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.ScopeStat
+import com.tftdeck.reader.data.TREND_THRESHOLD
+import com.tftdeck.reader.data.displayTrend
 import com.tftdeck.reader.ui.bucketLabel
 import com.tftdeck.reader.ui.components.GradeBadge
 import com.tftdeck.reader.ui.components.GradeBadgeStyle
 import com.tftdeck.reader.ui.components.SectionTitle
 import com.tftdeck.reader.ui.components.TextBadge
+import com.tftdeck.reader.ui.formatAvg
 import com.tftdeck.reader.ui.formatAvgRank
 import com.tftdeck.reader.ui.formatGames
 import com.tftdeck.reader.ui.formatPct
 import com.tftdeck.reader.ui.formatShortDate
 import com.tftdeck.reader.ui.placeColor
 import com.tftdeck.reader.ui.scopeLabel
+import com.tftdeck.reader.ui.trendGlyph
+import kotlin.math.abs
 
 /**
  * 덱 상세의 '데이터 출처' 시트(2026-09-19 UX 검토 D1·D2·D8·D15·D18, MASTER 규칙 2).
@@ -74,6 +79,7 @@ private fun StatsBlock(deck: Deck, bucket: String, feed: DeckFeed?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SheetText(DeckSourceText.statsLine(deck, bucket, feed), strong = true)
         DeckSourceText.gradeRule(deck, bucket)?.let { SheetText(it) }
+        DeckSourceText.trendLine(deck, bucket)?.let { SheetText(it) }
         if (!deck.isMeta && !deck.isGlobalOnly && deck.stats.isNotEmpty()) SheetText(DeckSourceText.CHINA_SCALE_NOTE)
         if (deck.isOnlyInChina && deck.metatft.compared) SheetText("metatft 에서는 같은 구성을 찾지 못한 덱입니다")
     }
@@ -293,6 +299,23 @@ internal object DeckSourceText {
         deck.isMeta || deck.isGlobalOnly -> "등급은 metatft 와 같은 평균 등수 기준으로 매깁니다"
         deck.stats.isNotEmpty() -> "중국 한정 덱 등급은 같은 구간 중국 한정 덱을 보정 평균 순으로 절반씩 S와 A로 나눕니다"
         else -> null
+    }
+
+    /**
+     * 추세 ▲▼ 의 근거(B6): '추세 ▼ · 최근 평균 등수 +0.33등(0.3등 이상 바뀌면 ▲▼)'. metatft 조합 덱은 그 값이 구간마다 같아
+     * ' · 전 구간 공통' 을 붙인다. 변화 값이 없으면 null. 좋아짐(등수가 내려감)은 −, 나빠짐은 + 로 적는다.
+     */
+    fun trendLine(deck: Deck, bucket: String): String? {
+        val stats = deck.statsFor(bucket) ?: return null
+        val diff = stats.avgDiff?.takeIf { it.isFinite() } ?: return null
+        val glyph = trendGlyph(stats.displayTrend()).ifEmpty { "표시 없음" }
+        val sign = if (diff < 0) "−" else "+"
+        val threshold = formatAvg(TREND_THRESHOLD).trimEnd('0')
+        return listOfNotNull(
+            "추세 $glyph",
+            "최근 평균 등수 $sign${formatAvg(abs(diff))}등(${threshold}등 이상 바뀌면 ▲▼)",
+            "전 구간 공통".takeIf { deck.isMeta },
+        ).joinToString(" · ")
     }
 
     /** metatft 스코프 막대의 기간·기준일 'metatft 최근 3일 · 9/19 기준'. */

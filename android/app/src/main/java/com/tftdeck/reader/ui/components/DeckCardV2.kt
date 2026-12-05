@@ -50,7 +50,9 @@ import com.tftdeck.reader.data.CatalogEntry
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.DeckStats
+import com.tftdeck.reader.data.TREND_UP
 import com.tftdeck.reader.data.descriptionTraits
+import com.tftdeck.reader.data.displayTrend
 import com.tftdeck.reader.data.traitLabel
 import com.tftdeck.reader.data.Unit as DeckUnit
 import com.tftdeck.reader.ui.formatAvgRank
@@ -189,15 +191,17 @@ private fun HeaderLine(deck: Deck, bucket: String, stats: DeckStats?, chinaOnly:
             modifier = Modifier.weight(1f),
         )
         if (stats != null) {
-            val glyph = trendGlyph(stats.trend)
+            // 추세는 상세·'상승' 정렬과 같은 한 규칙(B6, 평균 등수 0.3등 이상 변화).
+            val trend = stats.displayTrend()
+            val glyph = trendGlyph(trend)
             if (glyph.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))
                 // 초록·빨강은 늘 ▲▼ 와 함께(규칙 3). 읽어 줄 때는 기호 대신 낱말로.
-                val spoken = if (stats.trend == "up") "상승" else "하락"
+                val spoken = if (trend == TREND_UP) "상승" else "하락"
                 Text(
                     glyph,
                     style = MaterialTheme.typography.labelLarge,
-                    color = trendColor(stats.trend),
+                    color = trendColor(trend),
                     modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
                 )
             }

@@ -287,8 +287,6 @@ class DeckSearch(private val feed: DeckFeed) {
         /** 설명으로 맞은 후보는 이름으로 맞은 어떤 후보(0~2)보다도 뒤에 온다. */
         private const val DESC_PENALTY = 3
 
-        private const val TREND_UP = "up"
-
         /**
          * 등급 조회 조건에 맞는지. 편집 등급 SS 는 S 로 본다.
          * 다섯 등급을 모두 고르면 거르지 않는다(등급이 없는 덱도 남는다).
@@ -324,7 +322,8 @@ class DeckSearch(private val feed: DeckFeed) {
                     compareBy<Deck, Double?>(nullsLast(reverseOrder())) { it.statsFor(bucket)?.pick }
                         .then(byGrade)
                 DeckSortMode.RISING ->
-                    compareBy<Deck> { it.statsFor(bucket)?.trend != TREND_UP }
+                    // ▲(카드와 같은 규칙, displayTrend) 먼저, 그다음 평균 등수 변화가 작은(좋아진) 순.
+                    compareBy<Deck> { it.statsFor(bucket)?.displayTrend() != TREND_UP }
                         .thenBy(nullsLast<Double>()) { it.statsFor(bucket)?.avgDiff }
                         .then(byGrade)
                 DeckSortMode.SAMPLE ->

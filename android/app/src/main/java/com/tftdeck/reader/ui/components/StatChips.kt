@@ -73,7 +73,8 @@ fun StatsRow(
 }
 
 /**
- * [StatsRow] 의 칸(라벨 to 값). 순서는 평균 등수 · 픽률 · 승률 · TOP4 로 고정하고, [showWin] 이 false 면 승률만 뺀다.
+ * [StatsRow] 의 칸(라벨 to 값). 순서는 덱 상세와 같은 평균 등수 · TOP4 · 픽률 · 승률로 고정하고(B9 — 예전 카드는
+ * 둘째 칸이 픽률이라 상세와 같은 자리의 뜻이 달랐다), [showWin] 이 false 면 승률만 뺀다.
  * [pickAvailable] 이 false 면 픽률 값을 '–'(U+2013)로 둔다(값이 없어서가 아니라 비교할 수 없어서 비운다는 표시).
  */
 internal fun statCells(
@@ -82,9 +83,9 @@ internal fun statCells(
     pickAvailable: Boolean = true,
 ): List<Pair<String, String>> = buildList {
     add("평균 등수" to formatAvg(stats?.avg))
+    add("TOP4" to formatPct(stats?.top4))
     add("픽률" to if (pickAvailable) formatPick(stats?.pick) else PICK_NOT_COMPARABLE)
     if (showWin) add("승률" to formatPct(stats?.win))
-    add("TOP4" to formatPct(stats?.top4))
 }
 
 /** 중국 한정 덱의 픽률 자리. */
