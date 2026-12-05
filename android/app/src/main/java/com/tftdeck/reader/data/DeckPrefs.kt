@@ -163,6 +163,17 @@ class DeckPrefs private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_SHOW_HIDDEN, show).apply()
     }
 
+    /**
+     * 오버레이 등급 칸 위 '앱과 같은 조건' 라벨을 보인 횟수(B18). 처음 [GRADE_LABEL_SHOWS] 번만 보이고 그 뒤로는 한 줄을 아낀다.
+     * 오버레이 목록을 펼칠 때마다 한 번 센다.
+     */
+    val gradeLabelShows: Int
+        get() = prefs.getInt(KEY_GRADE_LABEL_SHOWS, 0)
+
+    fun countGradeLabelShown() {
+        prefs.edit().putInt(KEY_GRADE_LABEL_SHOWS, gradeLabelShows + 1).apply()
+    }
+
     private fun Set<String>.toggle(value: String): Set<String> =
         if (contains(value)) this - value else this + value
 
@@ -182,6 +193,10 @@ class DeckPrefs private constructor(context: Context) {
         private const val KEY_LEVELS = "filter_levels"
         private const val KEY_TIERS = "filter_tiers"
         private const val KEY_LIST_TOKENS = "filter_list_tokens"
+        private const val KEY_GRADE_LABEL_SHOWS = "overlay_grade_label_shows"
+
+        /** '앱과 같은 조건' 라벨을 보이는 횟수. */
+        const val GRADE_LABEL_SHOWS = 3
 
         @Volatile
         private var instance: DeckPrefs? = null

@@ -72,6 +72,7 @@ import com.tftdeck.reader.ui.components.SectionTitle
 import com.tftdeck.reader.ui.components.TokenCandidateRow
 import com.tftdeck.reader.ui.components.TokenSearchField
 import com.tftdeck.reader.ui.gradeColor
+import com.tftdeck.reader.ui.theme.FloaColors
 import com.tftdeck.reader.ui.iconUrl
 
 /**
@@ -322,7 +323,10 @@ private fun SearchRow(
     }
 }
 
-/** 등급 칸 S~D(사용자 결정 3): 28dp, 간격 6dp, 상자 테두리 없음. 켜짐 = 등급색 0.35 채움, 꺼짐 = 채움 없이 흐리게. */
+/**
+ * 등급 칸 S~D(사용자 결정 3): 28dp, 간격 6dp, 상자 테두리 없음. 켜짐 = 등급 배지(GradeBadge Filled)와 같은 등급색 100% 채움에
+ * 바탕색 글자, 꺼짐 = 채움 없이 흐리게. 예전 0.35 채움은 분홍 S 가 그래파이트와 섞여 보라로 읽혔다(B11, MASTER 규칙 6).
+ */
 @Composable
 private fun GradeCells(grades: Set<String>, onToggle: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -339,14 +343,14 @@ private fun GradeCells(grades: Set<String>, onToggle: (String) -> Unit) {
                     Modifier
                         .size(GRADE_CELL)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (on) gradeColor(grade).copy(alpha = 0.35f) else Color.Transparent),
+                        .background(if (on) gradeColor(grade) else Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         grade,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (on) FloaColors.Background else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.alpha(if (on) 1f else 0.4f),
                     )
                 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckKeys
+import com.tftdeck.reader.data.DeckPrefs
 import com.tftdeck.reader.data.DeckSearch
 import com.tftdeck.reader.data.DeckToken
 import com.tftdeck.reader.data.OverlayCandidate
@@ -264,7 +266,8 @@ internal fun candidateListMaxHeight(areaHeightDp: Float): Dp =
  * 오른쪽 끝:
  *  - 검색 중: '완료'(44×32dp). 가로에서 머리줄이 숨어도 늘 보이는 끝내기 자리다. [onSearchEnd] 를 넘기지 않으면
  *    창 뿌리([OverlayRootView.requestEndSearch])로 끝낸다. 치는 동안에는 등급 칸을 숨겨 입력칸에 폭을 준다.
- *  - 그 밖: 등급 조회 조건 칸(S A B C D, [GradeToggles])과 그 위 '앱과 같은 조건' 라벨. [grades] 가 null 이면
+ *  - 그 밖: 등급 조회 조건 칸(S A B C D, [GradeToggles])과 그 위 '앱과 같은 조건' 라벨. 라벨은 처음
+ *    [DeckPrefs.GRADE_LABEL_SHOWS] 번만 보이고 그 뒤로는 한 줄을 아낀다(B18). [grades] 가 null 이면
  *    (구간이 없는 옛 데이터) 칸을 두지 않는다.
  * 아래 한 줄: 검색 중에는 [notice](검색 키로 고를 후보가 없을 때), 그 밖에는 마지막 등급 칸을 끄려 할 때의 안내. 2초.
  */
@@ -293,6 +296,12 @@ internal fun OverlaySearchBar(
     }
     val view = LocalView.current
     val endSearch: () -> Unit = onSearchEnd ?: { view.overlayRoot()?.requestEndSearch() }
+    // '앱과 같은 조건' 라벨(B18)은 처음 몇 번만 — 검색 줄이 뜰 때마다 한 번 세고, 이번에 떠 있는 동안은 바꾸지 않는다.
+    val context = LocalContext.current
+    val gradeLabel = remember { DeckPrefs.get(context).gradeLabelShows < DeckPrefs.GRADE_LABEL_SHOWS }
+    LaunchedEffect(gradeLabel, grades != null) {
+        if (gradeLabel && grades != null) DeckPrefs.get(context).countGradeLabelShown()
+    }
     // 마지막 등급 칸을 끄려 할 때의 안내. 누를 때마다 새 값을 두어 2초를 다시 센다.
     var gradeNotice by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(gradeNotice) {
@@ -326,8 +335,10 @@ internal fun OverlaySearchBar(
                 // 입력칸 끝 지우기 버튼(입력칸 안쪽 여백 4dp)과 S 칸 사이가 12dp 가 되게 띄운다.
                 Spacer(Modifier.width(FIELD_END_GAP))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("앱과 같은 조건", style = SearchLabelStyle, color = OverlayMuted, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
+                    if (gradeLabel) {
+                        Text("앱과 같은 조건", style = SearchLabelStyle, color = OverlayMuted, maxLines = 1)
+                        Spacer(Modifier.height(4.dp))
+                    }
                     GradeToggles(grades, onToggleGrade, onLastGrade = { gradeNotice = Any() })
                 }
             }
@@ -370,8 +381,9 @@ private fun DoneButton(onClick: () -> Unit) {
 
 /**
  * 등급 조회 조건 칸 S A B C D. 앱 목록의 등급 칩과 같은 값이다(여기서 바꾸면 앱에도 남는다 — 위 라벨이 말한다).
- * 28dp 칸, 간격 6dp, 테두리 없음. 켜진 칸은 등급색 35% 채움에 흰 글자, 꺼진 칸은 채움 없이 흐린 글자(40%) —
- * 채움 유무로 읽히므로 회색 D 도 켜짐이 보인다. 마지막 하나를 끄려 하면 무시하지 않고 [onLastGrade] 로 안내한다
+ * 28dp 칸, 간격 6dp, 테두리 없음. 켜진 칸은 등급 배지와 같은 등급색 100% 채움에 바탕색 글자, 꺼진 칸은 채움 없이 흐린 글자(40%) —
+ * 채움 유무로 읽히므로 회색 D 도 켜짐이 보인다. 예전 35% 채움은 분홍 S 가 그래파이트와 섞여 보라로 읽혔다(B11, MASTER 규칙 6).
+ * 마지막 하나를 끄려 하면 무시하지 않고 [onLastGrade] 로 안내한다
  * (DeckPrefs.toggleGrade 는 그대로 끄지 않는다). 키보드 포커스는 받지 않는다(하드웨어 Enter 가 칸을 누르지 않게).
  */
 @Composable
@@ -383,7 +395,7 @@ private fun GradeToggles(grades: Set<String>, onToggle: (String) -> Unit, onLast
                 modifier = Modifier
                     .size(GRADE_TOGGLE_SIZE)
                     .clip(RoundedCornerShape(6.dp))
-                    .then(if (on) Modifier.background(gradeColor(grade).copy(alpha = GRADE_ON_FILL_ALPHA)) else Modifier)
+                    .then(if (on) Modifier.background(gradeColor(grade)) else Modifier)
                     .focusProperties { canFocus = false }
                     .toggleable(
                         value = on,
@@ -395,7 +407,7 @@ private fun GradeToggles(grades: Set<String>, onToggle: (String) -> Unit, onLast
                 Text(
                     grade,
                     style = SearchGradeStyle,
-                    color = OverlayText,
+                    color = if (on) FloaColors.Background else OverlayText,
                     modifier = if (on) Modifier else Modifier.alpha(GRADE_OFF_ALPHA),
                 )
             }
@@ -460,7 +472,6 @@ private const val LAST_GRADE_NOTICE = "등급 하나는 켜 두어야 합니다"
 /** 등급 조회 조건 칸 하나(S~D): 28×28dp, 칸 사이 6dp(MASTER 규칙 9 의 검색 줄 예외). 입력칸 최소 높이도 같다. */
 private val GRADE_TOGGLE_SIZE = 28.dp
 private val GRADE_TOGGLE_GAP = 6.dp
-private const val GRADE_ON_FILL_ALPHA = 0.35f
 private const val GRADE_OFF_ALPHA = 0.4f
 
 /** 입력칸과 오른쪽 버튼('완료'·등급 칸) 사이. 입력칸 안쪽 여백 4dp 와 합쳐 지우기 버튼에서 12dp 떨어진다. */
