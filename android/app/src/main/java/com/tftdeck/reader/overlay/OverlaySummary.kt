@@ -93,11 +93,12 @@ internal fun DeckSummaryView(
     val carryUnit = remember(deck, pick) { if (wide) null else overlayCarryUnit(deck, pick) }
     val recipes = remember(carryUnit, catalog) { carryUnit?.let { overlayRecipes(it.items, catalog) }.orEmpty() }
     var recipeOpen by remember(deck.id) { mutableStateOf(false) }
-    // 얼굴 누르기: 자물쇠 얼굴은 해금 조건을, 아이템 줄의 캐리 얼굴은 조합을 편다.
+    // 얼굴 누르기: 아이템 줄의 캐리 얼굴은 조합을(E3), 그 밖의 자물쇠 얼굴은 해금 조건을 편다. 캐리가 해금 챔피언이어도
+    // (동봉 데이터 69덱 중 22덱) 조합만 편다 — 둘 다 펴면 패널이 높이 상한에 걸려 게임 중에 스크롤해야 했다.
+    // 그 캐리의 해금 조건은 해금 줄을 눌러 편다.
     val tappable: (String) -> Boolean = { id -> id in unlockIds || id == carryUnit?.id }
     val onFace: (String) -> Unit = { id ->
-        if (id in unlockIds) unlockOpen = !unlockOpen
-        if (id == carryUnit?.id) recipeOpen = !recipeOpen
+        if (id == carryUnit?.id) recipeOpen = !recipeOpen else if (id in unlockIds) unlockOpen = !unlockOpen
     }
 
     Column(
@@ -241,12 +242,12 @@ private fun UnlockLines(collapsed: String, details: List<String>, open: Boolean,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (open) {
-                details.forEach { text -> Text(text, color = OverlaySubtext, style = OverlayType.label) }
+                details.forEach { text -> Text(text, color = OverlaySubtext, style = OverlayType.condition) }
             } else {
                 Text(
                     collapsed,
                     color = OverlaySubtext,
-                    style = OverlayType.label,
+                    style = OverlayType.condition,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { clipped = it.hasVisualOverflow },

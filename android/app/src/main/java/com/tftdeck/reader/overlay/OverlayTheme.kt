@@ -68,6 +68,12 @@ internal object OverlayType {
     /** 세 낱말 이하 라벨: 레벨 칩·레벨 캡션·'중국' 글자 배지·넓게 보기의 유닛 이름·티어 카드 글자. 11sp Medium. */
     val label = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TNUM)
 
+    /**
+     * 요약의 해금 조건 줄. [label] 과 같은 11sp Medium 에 어절 줄바꿈 — 펼친 조건은 두 줄이 되기도 해서
+     * '활 / 성화'처럼 낱말 중간에서 끊기지 않게 한다(1.3.2).
+     */
+    val condition = label.merge(TextStyle(lineBreak = phraseBreak, localeList = korean))
+
     /** 등급 글자·강조 숫자(티어 카드 1등 칩). 11sp Bold. */
     val badge = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = TNUM)
 
