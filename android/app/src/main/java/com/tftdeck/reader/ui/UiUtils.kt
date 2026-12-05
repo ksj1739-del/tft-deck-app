@@ -211,6 +211,18 @@ fun formatGames(value: Long?): String {
 fun formatGames(value: Int?): String = formatGames(value?.toLong())
 
 /**
+ * 판이 모자라 등급 받는 덱이 없는 구간의 안내(B3): '다이아+ 480판 · 덱 1,000판부터 등급'. 앱 목록과 오버레이가 같은 글을 쓴다.
+ * 문턱을 모르면 '{구간} {판 수} · 시즌 초반이라 아직 적습니다', 판 수도 모르면 '{구간} 판이 아직 적습니다'.
+ */
+fun noGamesMessage(bucket: String, info: com.tftdeck.reader.data.MetaBucketInfo?): String {
+    val label = bucketLabel(bucket)
+    val boards = info?.boards ?: return "$label 판이 아직 적습니다"
+    val games = "$label ${formatGames(boards)}"
+    val minSample = info.minSample ?: return "$games · 시즌 초반이라 아직 적습니다"
+    return "$games · 덱 ${formatCount(minSample)}판부터 등급"
+}
+
+/**
  * 변화량 "▲ +0.07" / "▼ −0.13". 빼기는 U+2212 이고, 방향 기호(▲/▼)와 늘 짝을 이룬다 —
  * Positive/Negative 색만으로 좋고 나쁨을 전하지 않게 한다(MASTER 규칙 3). 기호와 수 사이는 줄바꿈 없는 공백(U+00A0).
  * [digits] 자리로 반올림해 0 이면 기호 없이 "0.00". 값이 없으면 "-".

@@ -111,7 +111,6 @@ import com.tftdeck.reader.ui.components.UnitPortrait
 import com.tftdeck.reader.ui.components.faceFor
 import com.tftdeck.reader.ui.copyToClipboard
 import com.tftdeck.reader.ui.formatAvg
-import com.tftdeck.reader.ui.formatAvgRank
 import com.tftdeck.reader.ui.formatDelta
 import com.tftdeck.reader.ui.formatPct
 import com.tftdeck.reader.ui.scopeLabel
@@ -891,18 +890,24 @@ private fun BuildupRow(pick: BuildupPick, showOrigin: Boolean, deck: Deck, catal
 /**
  * 추천 증강 한 목록(D12·V20). 편집 덱 작가가 고른 것만 '작가' 글자 배지를 달고, 통계 상위 증강과 id 로 합친다.
  * 편집 덱이 없을 때 수집기가 채워 둔 추천(중국 승률 조합의 추천 증강)은 작가 것이 아니므로 배지 없이 통계 행으로 둔다.
- * 등수는 표본 300판 이상일 때만 적고, 행을 흐리게 하지 않는다. 고른 시점(2-1·3-2·4-2)을 고르면 그 시점의 등수로 바뀐다.
+ * 등수 숫자는 적지 않는다(B4) — 증강 통계는 lol.qq 척도(2~3등대)라 덱 평균 등수(metatft)와 같은 줄에 서면 오독된다.
+ * 순서가 곧 순위이고, 고른 시점(2-1·3-2·4-2)을 고르면 그 시점 등수 순으로 다시 늘어놓는다.
+ * 증강 자료가 없는 덱은 말없이 빠지지 않고 '증강 자료 없음' 한 줄을 둔다.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AugmentsSection(deck: Deck, assetBase: String) {
     val lines = remember(deck) { DeckDetailLogic.augmentLines(deck) }
-    if (lines.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     var stage by rememberSaveable(deck.id) { mutableStateOf<Int?>(null) }
     val showStages = remember(lines) { DeckDetailLogic.hasStageValues(lines) }
+    val ordered = remember(lines, stage) { DeckDetailLogic.orderForStage(lines, stage) }
 
     SectionTitle("추천 증강")
+    if (lines.isEmpty()) {
+        Text("증강 자료 없음", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showStages) {
             Row(
@@ -921,12 +926,12 @@ private fun AugmentsSection(deck: Deck, assetBase: String) {
                 }
             }
         }
-        lines.forEach { line -> AugmentRow(line, DeckDetailLogic.augmentValue(line.stat, stage), assetBase) }
+        ordered.forEach { line -> AugmentRow(line, assetBase) }
     }
 }
 
 @Composable
-private fun AugmentRow(line: DeckDetailLogic.AugmentLine, value: String?, assetBase: String) {
+private fun AugmentRow(line: DeckDetailLogic.AugmentLine, assetBase: String) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -948,10 +953,6 @@ private fun AugmentRow(line: DeckDetailLogic.AugmentLine, value: String?, assetB
         line.tag?.let {
             Spacer(Modifier.width(8.dp))
             TextBadge(it)
-        }
-        value?.let {
-            Spacer(Modifier.width(8.dp))
-            Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)
         }
     }
 }
@@ -1441,17 +1442,29 @@ internal object DeckDetailLogic {
         return lines.values.toList()
     }
 
-    /** 행 오른쪽 등수 '3.12등'. 표본 300판 미만이거나 그 시점 값이 표본 부족이면 적지 않는다(null). */
-    fun augmentValue(stat: AugmentStat?, stageIndex: Int?): String? {
+    /**
+     * 그 시점(2-1·3-2·4-2)에 골랐을 때 평균 등수. 표본 300판 미만이거나 그 시점 값이 표본 부족·없음이면 null.
+     * 화면에 숫자로 적지 않고 줄 세우기에만 쓴다(B4).
+     */
+    fun stageAvg(stat: AugmentStat?, stageIndex: Int): Double? {
         if (stat == null || stat.n < DeckKeys.MIN_SAMPLE) return null
-        if (stageIndex == null) return stat.avg?.let { formatAvgRank(it) }
         if (stat.stageLowSample.getOrNull(stageIndex) == true) return null
-        return stat.stage.getOrNull(stageIndex)?.let { formatAvgRank(it) }
+        return stat.stage.getOrNull(stageIndex)?.takeIf { it.isFinite() }
     }
 
-    /** 고른 시점 칩을 보일지: 어느 행이든 시점별 등수를 적을 수 있을 때만. */
+    /**
+     * 고른 시점의 등수 순으로 다시 늘어놓는다(낮을수록 앞). 그 시점 값이 없는 행은 원래 순서대로 뒤에 둔다.
+     * 시점을 고르지 않았으면 원래 순서(작가 추천 → 작가 차선 → 통계 순위) 그대로.
+     */
+    fun orderForStage(lines: List<AugmentLine>, stageIndex: Int?): List<AugmentLine> {
+        if (stageIndex == null) return lines
+        val (valued, rest) = lines.partition { stageAvg(it.stat, stageIndex) != null }
+        return valued.sortedBy { stageAvg(it.stat, stageIndex) } + rest
+    }
+
+    /** 고른 시점 칩을 보일지: 어느 시점이든 등수를 아는 행이 둘 이상이라 순서를 바꿀 수 있을 때만. */
     fun hasStageValues(lines: List<AugmentLine>): Boolean =
-        lines.any { line -> STAGE_LABELS.indices.any { augmentValue(line.stat, it) != null } }
+        STAGE_LABELS.indices.any { stage -> lines.count { stageAvg(it.stat, stage) != null } >= 2 }
 
     // -- 배치 ----------------------------------------------------------------
 

@@ -3,6 +3,8 @@ package com.tftdeck.reader
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.DeckStats
+import com.tftdeck.reader.data.MetaBucketInfo
+import com.tftdeck.reader.ui.noGamesMessage
 import com.tftdeck.reader.overlay.offGrades
 import com.tftdeck.reader.overlay.overlayCountText
 import com.tftdeck.reader.overlay.overlayEmptyListMessage
@@ -73,11 +75,15 @@ class OverlayListFilterTest {
     }
 
     @Test
-    fun `판이 없는 구간이면 등급·검색보다 구간이 원인이라고 먼저 말한다`() {
+    fun `판이 없는 구간이면 등급·검색보다 구간이 원인이라고 그 판 수와 문턱으로 말한다`() {
         // 새 시즌 랭크 초기화로 마스터+ 판이 0 이면 목록이 텅 빈다. '숨긴 덱' 안내는 틀린 말이다.
-        val message = overlayEmptyListMessage(
-            hasTokens = false, off = listOf("C", "D"), hiddenByGrade = 2, noGamesBucket = "master",
-        )
-        assertEquals("시즌 초반이라 마스터+ 판이 아직 적습니다 · ⋯ 메뉴에서 구간 바꾸기", message)
+        val master = noGamesMessage("master", MetaBucketInfo(boards = 0, minSample = 1000, empty = true))
+        assertEquals("마스터+ 0판 · 덱 1,000판부터 등급", master)
+        val message = overlayEmptyListMessage(hasTokens = false, off = listOf("C", "D"), hiddenByGrade = 2, noGames = master)
+        assertEquals(master, message)
+        // 앱 목록과 같은 글: 판 수는 판 표기 규칙(formatGames)을 따르고, 문턱이나 판 수를 모르면 아는 만큼만.
+        assertEquals("다이아+ 480판 · 덱 1,000판부터 등급", noGamesMessage("diamond", MetaBucketInfo(boards = 480, minSample = 1000)))
+        assertEquals("다이아+ 1.2만 판 · 시즌 초반이라 아직 적습니다", noGamesMessage("diamond", MetaBucketInfo(boards = 12_000)))
+        assertEquals("다이아+ 판이 아직 적습니다", noGamesMessage("diamond", null))
     }
 }

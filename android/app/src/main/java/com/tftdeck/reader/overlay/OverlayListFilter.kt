@@ -3,7 +3,6 @@ package com.tftdeck.reader.overlay
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.DeckSearch
-import com.tftdeck.reader.ui.bucketLabel
 
 /**
  * 오버레이 덱 목록의 등급 조회 조건. 앱 목록과 같은 값(DeckPrefs.grades)을 쓰므로 어느 쪽에서 바꿔도 같다.
@@ -54,17 +53,17 @@ internal fun overlayCountText(shown: Int, beforeSearch: Int, hasTokens: Boolean)
  *  - 검색 조건 때문이면 칩(누르면 그 조건만 빠진다)과 검색 줄 끝 지우기 버튼(조건 모두 빼기)을 가리킨다.
  *  - 그 밖에는 숨긴 덱 안내.
  * [hiddenByGrade] 는 꺼 둔 등급 때문에만 빠진 덱 수(등급 조건을 모두 켜면 보일 덱 수)다.
- * [noGamesBucket] 은 새 시즌 초반 랭크 초기화로 판이 거의 없는 구간 키다(그 구간을 보고 있을 때만). 그때는 등급·검색보다
- * 구간이 원인이라 그것부터 말한다.
+ * [noGames] 는 새 시즌 초반 랭크 초기화로 판이 거의 없는 구간을 보고 있을 때의 안내([noGamesMessage], '다이아+ 480판 · 덱 1,000판부터
+ * 등급')다. 그때는 등급·검색보다 구간이 원인이라 그것만 말한다 — 바꿀 곳은 안내 아래 '기본 구간으로 보기'(누르면 바뀐다, B3).
  */
 internal fun overlayEmptyListMessage(
     hasTokens: Boolean,
     off: List<String>,
     hiddenByGrade: Int,
     hiddenPerGrade: Map<String, Int> = emptyMap(),
-    noGamesBucket: String? = null,
+    noGames: String? = null,
 ): String = when {
-    noGamesBucket != null -> "시즌 초반이라 ${bucketLabel(noGamesBucket)} 판이 아직 적습니다 · ⋯ 메뉴에서 구간 바꾸기"
+    noGames != null -> noGames
     hiddenByGrade > 0 && off.isNotEmpty() -> "$NO_MATCHING_DECKS · 꺼진 등급 ${gradeBreakdown(off, hiddenByGrade, hiddenPerGrade)}"
     hasTokens -> "$NO_MATCHING_DECKS · 칩이나 지우기 버튼으로 조건 빼기"
     else -> "숨기지 않은 덱이 없습니다 · 앱의 '숨긴 덱 보기'에서 복구"

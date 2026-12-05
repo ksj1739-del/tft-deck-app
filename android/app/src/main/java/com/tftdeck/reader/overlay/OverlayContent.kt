@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.tftdeck.reader.data.BuildupPlanner
 import com.tftdeck.reader.data.CatalogIndex
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.DeckPrefs
@@ -36,7 +37,9 @@ import com.tftdeck.reader.data.DeckSearch
 import com.tftdeck.reader.data.DeckSortMode
 import com.tftdeck.reader.data.FeedState
 import com.tftdeck.reader.data.ProfileState
+import com.tftdeck.reader.ui.bucketLabel
 import com.tftdeck.reader.ui.bucketShortLabel
+import com.tftdeck.reader.ui.noGamesMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -149,6 +152,8 @@ fun OverlayContent(
         )
     }
     // 목록이 비면 무엇이 막았는지 말해 준다 — 꺼 둔 등급 때문이면 켜면 보일 덱 수까지.
+    // 판이 모자란 구간이면 그 구간 판 수와 등급 문턱을 말하고, 안내를 누르면 기본 구간으로 바꾼다(B3, 앱 목록과 같은 글).
+    val noGamesBucket = bucket.takeIf { feed?.bucketHasNoGames(it) == true }
     val emptyMessage = if (decks.isNotEmpty()) "" else {
         val withoutGrades = search?.filterByTokens(listed, searchState.tokens) ?: listed
         overlayEmptyListMessage(
@@ -156,9 +161,12 @@ fun OverlayContent(
             off = if (gradeFilterOn) offGrades(grades) else emptyList(),
             hiddenByGrade = withoutGrades.size - decks.size,
             hiddenPerGrade = hiddenByGradeCounts(withoutGrades, decks, bucket),
-            noGamesBucket = bucket.takeIf { feed?.bucketHasNoGames(it) == true },
+            noGames = noGamesBucket?.let { noGamesMessage(it, buckets[it]?.metaGradeCuts) },
         )
     }
+    val emptyAction = feed?.defaultBucket
+        ?.takeIf { decks.isEmpty() && noGamesBucket != null && it != noGamesBucket }
+        ?.let { home -> OverlayEmptyAction("${bucketLabel(home)}로 보기") { prefs.setBucket(home) } }
     // 등급 칸을 누르면 앱과 함께 쓰는 조건이 바뀐다. 바뀐 목록은 맨 위부터(기억한 자리를 먼저 지운다).
     // 마지막 하나는 DeckPrefs 가 끄지 않으므로 그때는 자리도 그대로 둔다.
     val toggleGrade: (String) -> Unit = { grade ->
@@ -188,6 +196,13 @@ fun OverlayContent(
     }
 
     if (!expanded) {
+        // 칩의 레벨(E4)은 요약과 같은 규칙으로 고른다: 이 덱에서 고른 레벨 → 기본 레벨.
+        val chipLevel = remember(selected, deckLevels) {
+            selected?.let { deck ->
+                val levels = BuildupPlanner.levels(deck)
+                resolveOverlayLevel(deckLevels[deck.id], levels, BuildupPlanner.defaultLevel(deck, levels))
+            }
+        }
         CollapsedChip(
             deck = selected,
             bucket = bucket,
@@ -197,6 +212,7 @@ fun OverlayContent(
             modifier = dragModifier.onSizeChanged(onChipSize),
             onExpand = onToggleExpand,
             onExpandToList = onExpandToList,
+            level = chipLevel,
         )
         return
     }
@@ -285,6 +301,7 @@ fun OverlayContent(
                         anchorFlow = listAnchorFlow,
                         onAnchor = onListAnchor,
                         modifier = Modifier.weight(1f, fill = false),
+                        emptyAction = emptyAction,
                     ) { onSelectDeck(it.id) }
                 }
             } else {

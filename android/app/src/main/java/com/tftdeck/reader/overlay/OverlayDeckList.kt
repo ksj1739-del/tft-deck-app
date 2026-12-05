@@ -60,6 +60,9 @@ import kotlinx.coroutines.flow.filter
  * [grades] 는 앱과 함께 쓰는 등급 조회 조건이다. 루트가 넘기지 않으면 직접 읽는다([rememberOverlayQuery]).
  * 고정해서 남은 덱 중 그 조건으로는 빠졌을 덱은 등급 배지를 흐리게 한다(Q14).
  */
+/** 빈 목록 안내의 바로 가기(B3: 판이 모자란 구간 → 기본 구간으로 보기). */
+internal data class OverlayEmptyAction(val label: String, val onClick: () -> Unit)
+
 @Composable
 internal fun DeckListView(
     decks: List<Deck>,
@@ -75,18 +78,22 @@ internal fun DeckListView(
     modifier: Modifier = Modifier,
     landscape: Boolean = isOverlayLandscape(),
     grades: Set<String>? = null,
+    emptyAction: OverlayEmptyAction? = null,
     onPick: (Deck) -> Unit,
 ) {
     val query = rememberOverlayQuery()
     val gradeCondition = grades ?: query.grades
     if (decks.isEmpty()) {
-        // 무엇이 막았는지(꺼 둔 등급·검색 조건)와 푸는 곳을 말한다([overlayEmptyListMessage]).
-        Text(
-            emptyMessage,
-            color = OverlaySubtext,
-            style = OverlayType.body,
-            modifier = modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-        )
+        // 무엇이 막았는지(꺼 둔 등급·검색 조건·판이 모자란 구간)와 푸는 곳을 말한다([overlayEmptyListMessage]).
+        // 바로 풀 수 있으면([emptyAction]) 안내 전체가 그 버튼이다.
+        val tap = emptyAction?.let { Modifier.clickable(onClickLabel = it.label, onClick = it.onClick) } ?: Modifier
+        Column(
+            modifier.then(tap).padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(emptyMessage, color = OverlaySubtext, style = OverlayType.body)
+            emptyAction?.let { Text(it.label, color = OverlayAccent, style = OverlayType.label) }
+        }
         return
     }
     // 목록 자리는 서비스가 기억한다 — 접었다 펴도, 덱을 봤다 돌아와도, 창이 다시 붙거나 서비스가 다시 떠도 보던 덱에서 이어진다.
