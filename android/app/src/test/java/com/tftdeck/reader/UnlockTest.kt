@@ -14,7 +14,9 @@ import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.FeedJson
 import com.tftdeck.reader.data.MetaBucketInfo
 import com.tftdeck.reader.data.Unit
-import com.tftdeck.reader.overlay.overlayUnlockLines
+import com.tftdeck.reader.overlay.overlayUnlockDetail
+import com.tftdeck.reader.overlay.overlayUnlockLine
+import com.tftdeck.reader.overlay.overlayUnlocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,11 +54,15 @@ class UnlockTest {
     }
 
     @Test
-    fun `오버레이 요약은 덱 보드의 해금 챔피언만 한 줄씩`() {
+    fun `오버레이 해금 줄은 고른 레벨 구성의 해금만, 때가 정해진 해금은 구성 밖이어도 맨 앞에`() {
+        val seraphine = ChampionUnlock(conditions = listOf("스테이지 2 공동 선택 전에 새로고침 4회"))
+        val zac = ChampionUnlock(level = 7, conditions = listOf("서로 다른 비치 팝 또는 전쟁기계 챔피언 5명"))
         val catalog = CatalogIndex(
             Catalog(
                 champions = listOf(
                     CatalogEntry(id = "DA_Rakan19", name = "라칸", cost = 7, unlock = rakan),
+                    CatalogEntry(id = "DA_Zac19", name = "자크", cost = 5, unlock = zac),
+                    CatalogEntry(id = "DA_Seraphine19", name = "세라핀", cost = 3, unlock = seraphine),
                     CatalogEntry(id = "DA_19_Ahri", name = "아리", cost = 4),
                 ),
             ),
@@ -65,10 +71,32 @@ class UnlockTest {
             id = "m-1",
             kind = DeckKeys.KIND_META,
             name = "보이 밴드",
-            units = listOf(Unit(id = "DA_19_Ahri", name = "아리"), Unit(id = "DA_Rakan19", name = "라칸")),
+            units = listOf(Unit(id = "DA_19_Ahri"), Unit(id = "DA_Rakan19"), Unit(id = "DA_Zac19"), Unit(id = "DA_Seraphine19")),
         )
-        assertEquals(listOf("해금 라칸 · ${rakan.summary}"), overlayUnlockLines(deck, catalog))
-        assertTrue(overlayUnlockLines(deck.copy(units = listOf(Unit(id = "DA_19_Ahri", name = "아리"))), catalog).isEmpty())
+        // 고른 레벨 구성에 아리·자크: 자크는 들고 라칸은 뺀다. 세라핀은 구성에 없어도 때가 정해진 해금이라 맨 앞.
+        val unlocks = overlayUnlocks(deck, catalog, listOf("DA_19_Ahri", "DA_Zac19"))
+        assertEquals(listOf("세라핀", "자크"), unlocks.map { it.name })
+        assertEquals(listOf(true, false), unlocks.map { it.timed })
+        // 둘 이상이면 이름만 한 줄, 조건은 펼친 줄에.
+        assertEquals("해금 세라핀·자크", overlayUnlockLine(unlocks))
+        assertEquals("해금 자크 · ${zac.summary}", overlayUnlockDetail(unlocks[1]))
+        // 한 명이면 조건까지 그 한 줄. 해금 챔피언이 없으면 줄이 없다.
+        val one = overlayUnlocks(deck.copy(units = deck.units.dropLast(1)), catalog, listOf("DA_Rakan19"))
+        assertEquals("해금 라칸 · ${rakan.summary}", overlayUnlockLine(one))
+        val none = overlayUnlocks(deck.copy(units = listOf(Unit(id = "DA_19_Ahri"))), catalog, listOf("DA_19_Ahri"))
+        assertTrue(none.isEmpty())
+        assertNull(overlayUnlockLine(none))
+    }
+
+    @Test
+    fun `동봉 데이터 - 때가 정해진 해금은 세라핀처럼 스테이지를 말하는 조건뿐이다`() {
+        val feed = FeedJson.decodeFeed(java.io.File("src/main/assets/decks.json").readText())
+        val catalog = CatalogIndex(feed.catalog)
+        val everyone = feed.catalog.champions.map { it.id }
+        val timed = overlayUnlocks(Deck(units = everyone.map { Unit(id = it) }), catalog, emptyList())
+        // 고른 구성이 비어도 남는 것은 때가 정해진 해금뿐이고, 동봉 세트 19 데이터에는 적어도 하나 있다.
+        assertTrue(timed.isNotEmpty())
+        assertTrue(timed.all { it.timed && "스테이지" in it.summary })
     }
 
     @Test

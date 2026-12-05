@@ -88,6 +88,7 @@ import com.tftdeck.reader.data.LevelShare
 import com.tftdeck.reader.data.Stage
 import com.tftdeck.reader.data.TeamCode
 import com.tftdeck.reader.data.Variant
+import com.tftdeck.reader.data.itemNameParts
 import com.tftdeck.reader.data.withEditorial
 import com.tftdeck.reader.data.Unit as DeckUnit
 import com.tftdeck.reader.ui.AppViewModel
@@ -100,6 +101,7 @@ import com.tftdeck.reader.ui.components.GradeBadge
 import com.tftdeck.reader.ui.components.GradeBadgeStyle
 import com.tftdeck.reader.ui.components.HexBoard
 import com.tftdeck.reader.ui.components.ItemIcons
+import com.tftdeck.reader.ui.components.NoBreakText
 import com.tftdeck.reader.ui.components.SectionTitle
 import com.tftdeck.reader.ui.components.TextBadge
 import com.tftdeck.reader.ui.components.TraitChip
@@ -716,8 +718,9 @@ private fun ItemHolderRow(unit: DeckUnit, assetBase: String, large: Boolean, sta
             ItemIcons(unit.items, assetBase, size = if (large) 24 else 20)
         }
         if (unit.items.isNotEmpty()) {
-            Text(
-                unit.items.joinToString(" · ") { it.name },
+            // 같은 아이템은 '×2' 로 접고, 이름 안에서 줄을 넘기지 않는다(B8).
+            NoBreakText(
+                itemNameParts(unit.items).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = face + 8.dp),
@@ -733,7 +736,7 @@ private fun ItemHolderRow(unit: DeckUnit, assetBase: String, large: Boolean, sta
                 ItemIcons(unit.itemsBackup, assetBase, size = 16)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    unit.itemsBackup.joinToString(" · ") { it.name },
+                    itemNameParts(unit.itemsBackup).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,

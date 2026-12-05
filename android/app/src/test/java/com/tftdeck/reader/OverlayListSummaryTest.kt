@@ -120,7 +120,7 @@ class OverlayListSummaryTest {
     }
 
     @Test
-    fun `요약 둘째 줄은 운영과 주 특성 둘`() {
+    fun `요약 둘째 줄은 운영과 특성 둘, 별칭 특성이 맨 앞`() {
         val deck = Deck(
             summary = "빠른 8레벨 · 기원자 3 · 쇼진의 창",
             mainTraits = listOf(
@@ -129,7 +129,10 @@ class OverlayListSummaryTest {
                 TraitRef(name = "협곡야수", count = 3),
             ),
         )
+        // 별칭이 없으면 별칭 대체 규칙('{인원 많은 주 특성} {캐리}')의 특성이 맨 앞이라 주 특성 순서와 같다.
         assertEquals("빠른 8레벨 · 개화 5 · 기원자 3", overlaySummaryLine(deck))
+        // 별칭 특성(B7)이 맨 앞 — 목록 줄(수집기 설명 '빠른 8레벨 · 기원자 3 · …')과 첫 특성이 같다.
+        assertEquals("빠른 8레벨 · 기원자 3 · 개화 5", overlaySummaryLine(deck.copy(alias = "기원자 아리")))
         // 주 특성이 없으면 전체 특성에서 인원 많은 순.
         val noMain = Deck(
             finalLevel = 9,

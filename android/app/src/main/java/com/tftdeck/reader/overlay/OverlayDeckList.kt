@@ -44,6 +44,7 @@ import com.tftdeck.reader.data.FeedState
 import com.tftdeck.reader.data.Unit as DeckUnit
 import com.tftdeck.reader.ui.components.GradeBadge
 import com.tftdeck.reader.ui.components.GradeBadgeStyle
+import com.tftdeck.reader.ui.components.NoBreakText
 import com.tftdeck.reader.ui.components.TextBadge
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
@@ -184,12 +185,12 @@ private fun DeckRow(
             }
         }
         if (summary.isNotBlank()) {
-            Text(
+            // 아이템 이름 안에서 줄을 넘기지 않는다(B8, '죽음의 / 검').
+            NoBreakText(
                 summary,
-                color = OverlaySubtext,
                 style = OverlayType.body,
+                color = OverlaySubtext,
                 maxLines = SUMMARY_MAX_LINES,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (boardRow) {

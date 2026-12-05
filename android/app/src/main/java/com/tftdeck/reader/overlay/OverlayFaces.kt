@@ -2,6 +2,7 @@ package com.tftdeck.reader.overlay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -53,18 +54,20 @@ internal data class OverlayBuildFace(val id: String, val carry: Boolean, val isN
  *  - 캐리를 맨 앞에 둔다. 캐리는 크기([CARRY_FACE])와 순서로 구분한다 — 금색 테두리는 1등·3성 색이라 쓰지 않는다.
  *    나머지는 빌드업이 준 순서(코스트 오름차순) 그대로다.
  *  - 새 유닛 = 같은 출처의 바로 아래 레벨 1순위에 없던 유닛([BuildupPlanner.newUnits]). 첫 레벨은 비교할 것이 없어 없다.
- *  - 캐리·성급은 작가 단계의 칸 값이 있으면 그것을, 없으면(통계 옵션) 캐리 id 로만 본다. 통계 옵션은 성급을 몰라 1이다.
+ *  - 캐리·성급은 작가 단계의 칸 값이 있으면 그것을 쓴다. 없으면(통계 옵션) 캐리는 캐리 id 로 보고, 성급은 최종 보드의
+ *    같은 유닛 것을 빌린다(B1) — 통계 옵션은 성급을 몰라 1이었고, 그래서 리롤 덱의 3성 목표(★★★)가 요약에서 사라졌다.
  */
 internal fun overlayBuildFaces(deck: Deck, pick: BuildupPick): List<OverlayBuildFace> {
     val carryId = pick.option?.carryId ?: deck.carryId
     val placements = pick.stage?.units.orEmpty().associateBy { it.id }
+    val finalStars = deck.units.filterNot { it.isPet }.associate { it.id to it.star }
     val fresh = BuildupPlanner.newUnits(deck, pick)
     val faces = pick.units.map { id ->
         OverlayBuildFace(
             id = id,
             carry = placements[id]?.carry ?: (id == carryId),
             isNew = id in fresh,
-            star = placements[id]?.star ?: 1,
+            star = placements[id]?.star ?: finalStars[id] ?: 1,
         )
     }
     return faces.filter { it.carry } + faces.filterNot { it.carry }
@@ -78,10 +81,19 @@ internal fun overlayBoardFaces(units: List<DeckUnit>): List<DeckUnit> =
  * 빌드업 구성의 얼굴 줄. 빌드업에는 유닛 id 만 있어서, 같은 id 가 최종 보드에 있으면
  * 넓게 볼 때 그 유닛의 아이템을 빌려 와 누가 무엇을 들게 되는지 함께 보여 준다.
  * 좁게 볼 때는 얼굴만: 캐리 40dp 를 맨 앞에, 나머지 32dp. 레벨을 바꿔 새로 들어온 유닛은 왼쪽 위 초록 점.
+ * [tappable] 이 참인 얼굴(자물쇠 얼굴·아이템 줄의 캐리)은 누를 수 있고, 누르면 [onFace] 를 그 id 로 부른다.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BuildFaces(pick: BuildupPick, deck: Deck, catalog: CatalogIndex?, assetBase: String, wide: Boolean) {
+internal fun BuildFaces(
+    pick: BuildupPick,
+    deck: Deck,
+    catalog: CatalogIndex?,
+    assetBase: String,
+    wide: Boolean,
+    tappable: (String) -> Boolean = { false },
+    onFace: (String) -> Unit = {},
+) {
     val finalById = remember(deck) { deck.units.associateBy { it.id } }
     val faces = remember(deck, pick) { overlayBuildFaces(deck, pick) }
     if (wide) {
@@ -101,6 +113,7 @@ internal fun BuildFaces(pick: BuildupPick, deck: Deck, catalog: CatalogIndex?, a
                     star = face.star,
                     newMark = face.isNew,
                     id = face.id,
+                    onClick = if (tappable(face.id)) ({ onFace(face.id) }) else null,
                 )
                 Spacer(Modifier.width(8.dp))
                 UnitName(name, carry = face.carry, modifier = Modifier.weight(1f))
@@ -130,16 +143,22 @@ internal fun BuildFaces(pick: BuildupPick, deck: Deck, catalog: CatalogIndex?, a
                     star = face.star,
                     newMark = face.isNew,
                     id = face.id,
+                    onClick = if (tappable(face.id)) ({ onFace(face.id) }) else null,
                 )
             }
         }
     }
 }
 
-/** 빌드업이 없는 덱의 요약 얼굴 줄(최종 보드): 캐리 40dp 를 맨 앞에, 나머지 32dp. */
+/** 빌드업이 없는 덱의 요약 얼굴 줄(최종 보드): 캐리 40dp 를 맨 앞에, 나머지 32dp. 누르기는 [BuildFaces] 와 같다. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BoardFaces(units: List<DeckUnit>, assetBase: String) {
+internal fun BoardFaces(
+    units: List<DeckUnit>,
+    assetBase: String,
+    tappable: (String) -> Boolean = { false },
+    onFace: (String) -> Unit = {},
+) {
     val ordered = remember(units) { overlayBoardFaces(units) }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(FACE_GAP),
@@ -151,6 +170,7 @@ internal fun BoardFaces(units: List<DeckUnit>, assetBase: String) {
                 assetBase,
                 if (unit.carry && !unit.isPet) CARRY_FACE else BUILD_FACE,
                 Modifier.align(Alignment.CenterVertically),
+                onClick = if (!unit.isPet && tappable(unit.id)) ({ onFace(unit.id) }) else null,
             )
         }
     }
@@ -189,7 +209,13 @@ private fun UnitName(name: String, carry: Boolean, modifier: Modifier = Modifier
  * 캐리는 밝은 테두리, 3성은 별로 구분한다 — 글자 없이 구분되는 정보만 남겼다. 소환물은 회색 테두리에 별이 없다.
  */
 @Composable
-internal fun Face(unit: DeckUnit, assetBase: String, size: Dp, modifier: Modifier = Modifier) {
+internal fun Face(
+    unit: DeckUnit,
+    assetBase: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     IdFace(
         icon = unit.icon,
         name = unit.name,
@@ -201,6 +227,7 @@ internal fun Face(unit: DeckUnit, assetBase: String, size: Dp, modifier: Modifie
         pet = unit.isPet,
         star = unit.star,
         id = unit.id,
+        onClick = onClick,
     )
 }
 
@@ -226,10 +253,13 @@ private fun IdFace(
     newMark: Boolean = false,
     /** 챔피언 id. 주면 해금·영증 표시를 귀퉁이에 단다([ChampionMarkBadges]). */
     id: String? = null,
+    /** 누를 수 있는 얼굴이면(해금 조건·아이템 조합 펴기) 누를 때 부른다. */
+    onClick: (() -> Unit)? = null,
 ) {
     val url = iconUrl(assetBase, icon)
     var loaded by remember(url) { mutableStateOf(false) }
     val shape = RoundedCornerShape(if (size >= LARGE_FACE) 6.dp else 4.dp)
+    val tap = if (onClick != null) Modifier.clickable(onClickLabel = "$name 펴기", onClick = onClick) else Modifier
     val borderColor = when {
         pet -> OverlayMuted
         // 캐리도 코스트색(굵기로 구분) — 흰 테두리는 코스트를 가려 사용자가 바꾸라고 했다(2026-12-04).
@@ -240,7 +270,7 @@ private fun IdFace(
         size >= BUILD_FACE -> 2.dp
         else -> 1.5.dp
     }
-    Box(modifier.size(size), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.size(size).then(tap), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 .fillMaxSize()

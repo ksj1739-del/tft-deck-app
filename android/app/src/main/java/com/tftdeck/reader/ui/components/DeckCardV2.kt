@@ -50,6 +50,8 @@ import com.tftdeck.reader.data.CatalogEntry
 import com.tftdeck.reader.data.Deck
 import com.tftdeck.reader.data.DeckKeys
 import com.tftdeck.reader.data.DeckStats
+import com.tftdeck.reader.data.descriptionTraits
+import com.tftdeck.reader.data.traitLabel
 import com.tftdeck.reader.data.Unit as DeckUnit
 import com.tftdeck.reader.ui.formatAvgRank
 import com.tftdeck.reader.ui.trendColor
@@ -365,15 +367,12 @@ internal fun cardOps(deck: Deck): String? =
         ?: deck.finalLevel?.let { "최종 ${it}레벨" }
 
 /**
- * 카드 2줄 설명: '{운영} · {주 특성1 n} · {주 특성2 n}', 난이도가 쉬움·어려움이면 ' · 난이도 쉬움' 을 덧붙인다('보통'은 뺀다, L3).
+ * 카드 2줄 설명: '{운영} · {별칭 특성 n} · {주 특성 n}', 난이도가 쉬움·어려움이면 ' · 난이도 쉬움' 을 덧붙인다('보통'은 뺀다, L3).
+ * 특성은 오버레이와 같은 규칙([descriptionTraits], B7) — 별칭 특성이 맨 앞이라 오버레이 목록 줄과 첫 특성이 같다.
  * 수집기 설명의 셋째 마디(캐리 아이템)는 쓰지 않는다 — 아이템은 바로 아래 얼굴 줄이 보여 준다.
- * 주 특성이 없으면 전체 특성에서 활성 수가 가장 많은 하나를 쓴다.
  */
 internal fun cardDescription(deck: Deck): String {
-    val traits = deck.mainTraits.filter { it.name.isNotBlank() }
-        .ifEmpty { deck.traits.filter { it.name.isNotBlank() }.sortedByDescending { it.count }.take(1) }
-        .take(CARD_TRAITS)
-        .map { trait -> if (trait.count > 0) "${trait.name.trim()} ${trait.count}" else trait.name.trim() }
+    val traits = descriptionTraits(deck, CARD_TRAITS).map(::traitLabel)
     val difficulty = deck.global?.difficulty?.trim()?.takeIf { it in NOTABLE_DIFFICULTY }?.let { "난이도 $it" }
     return (listOfNotNull(cardOps(deck)) + traits + listOfNotNull(difficulty)).joinToString(" · ")
 }
