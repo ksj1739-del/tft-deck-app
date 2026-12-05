@@ -1,6 +1,8 @@
 package com.tftdeck.reader
 
 import androidx.compose.ui.graphics.luminance
+import com.tftdeck.reader.data.ChampionRow
+import com.tftdeck.reader.data.ChampionsFile
 import com.tftdeck.reader.data.FeedJson
 import com.tftdeck.reader.data.FeedVersion
 import com.tftdeck.reader.data.StatsParser
@@ -113,7 +115,7 @@ class SeasonGuardTest {
         val costs = (champions.champions.mapNotNull { it.cost } + feed.decks.flatMap { deck -> deck.units.mapNotNull { it.cost } })
             .filter { it > 0 }
             .toSortedSet()
-        assertTrue("세트 19 데이터면 7코스트가 있어야 한다: $costs", 7 in costs)
+        assertTrue("동봉 데이터에서 코스트를 하나도 읽지 못했다", costs.isNotEmpty())
         costs.forEach { cost ->
             assertNotEquals("앱 ${cost}코스트 색", COST_COLOR_UNKNOWN, costColor(cost))
             assertNotEquals("오버레이 ${cost}코스트 색", COST_TINT_UNKNOWN, costTint(cost))
@@ -128,8 +130,11 @@ class SeasonGuardTest {
 
     @Test
     fun `도감 코스트 칩은 데이터에 있는 코스트만 오름차순으로`() {
-        val champions = StatsParser.parseChampions(File("src/main/assets/stats/champions.json").readText())
-            ?: error("champions.json 파싱 실패")
-        assertEquals(listOf(1, 2, 3, 4, 5, 7), CodexQuery.championCostOptions(champions))
+        // 세트에 매이지 않게 만든 표: 다음 세트에 6·8코스트가 생겨도 칩이 따라오고, 0(소환물)·모르는 값은 뺀다
+        val file = ChampionsFile(
+            champions = listOf(7, 1, 3, 1, 0, null, 8, 5).mapIndexed { i, cost -> ChampionRow(id = "c$i", cost = cost) },
+        )
+        assertEquals(listOf(1, 3, 5, 7, 8), CodexQuery.championCostOptions(file))
+        assertEquals(emptyList<Int>(), CodexQuery.championCostOptions(ChampionsFile()))
     }
 }
