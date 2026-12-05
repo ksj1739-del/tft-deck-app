@@ -96,6 +96,29 @@ def limited(values, limit):
     return values if limit is None or limit < 0 else values[:limit]
 
 
+def _set_number(set_id):
+    found = re.match(r"^s(\d+)$", str(set_id or ""))
+    return int(found.group(1)) if found else None
+
+
+def choose_set(deck_version, previous_version):
+    """
+    도감의 세트 (set_id 's19', 세트 번호 19, metatft 세트 'TFTSet19', 근거).
+      1) 덱 피드(data/decks.json) — 같은 실행에서 덱 수집기가 lol.qq 둘 + metatft 로 정한 값
+      2) 직전 도감(data/stats/version.json) — 덱 피드가 없거나 세트가 빈 로컬 실행용
+    둘 다 없으면 멈춘다. 예전엔 's18'·18 로 박아 두어 다음 세트에서 조용히 틀린 세트로 모을 수 있었다.
+    봇은 덱 수집·검증이 성공해야 이 단계에 오므로 보통 1) 이다.
+    """
+    for source, version in (("decks.json", deck_version or {}), ("직전 도감", previous_version or {})):
+        set_id = version.get("set")
+        number = build.as_int(version.get("setNumber")) or _set_number(set_id)
+        if _set_number(set_id) and number:
+            metatft_set = version.get("metatftSet") or "TFTSet%d" % number
+            return set_id, number, metatft_set, source
+    raise SystemExit("[실패] 세트를 정할 근거가 없다 — data/decks.json(덱 수집 결과)도 직전 도감도 세트가 비었다. "
+                     "collector/fetch_decks.py 를 먼저 돌린다")
+
+
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
     started = time.time()
@@ -110,9 +133,10 @@ def main(argv=None):
     # --- 덱 피드(읽기만) · 직전 결과 ------------------------------------------
     inputs.decks = build.DecksLink.load(args.decks)
     deck_version = inputs.decks.version
-    inputs.set_id = deck_version.get("set") or "s18"
-    inputs.set_number = build.as_int(deck_version.get("setNumber")) or int(re.sub(r"\D", "", inputs.set_id) or 18)
-    inputs.metatft_set = deck_version.get("metatftSet") or "TFTSet%d" % inputs.set_number
+    inputs.set_id, inputs.set_number, inputs.metatft_set, set_source = choose_set(
+        deck_version, read_json(os.path.join(stats_dir, "version.json")))
+    if set_source != "decks.json":
+        warn("[경고] 덱 피드에 세트가 없어 %s의 세트(%s)로 모은다" % (set_source, inputs.set_id))
     failed["decksJson"] = not inputs.decks.ok
     if not inputs.decks.ok:
         warn("[경고] decks.json이 없거나 schemaVersion < 2 — 덱 연결 필드를 비운다")

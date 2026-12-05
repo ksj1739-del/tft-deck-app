@@ -254,9 +254,10 @@ class Inputs:
     def __init__(self, constants, now):
         self.constants = constants
         self.now = now
-        self.set_id = "s18"
-        self.set_number = 18
-        self.metatft_set = "TFTSet18"
+        # 세트는 fetch_stats.choose_set 이 덱 피드(없으면 직전 도감)에서 채운다. 숫자를 박아 두지 않는다.
+        self.set_id = None
+        self.set_number = None
+        self.metatft_set = None
         self.dic = None
         self.lookup = None
         self.patch = None
