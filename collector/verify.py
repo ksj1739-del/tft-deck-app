@@ -38,6 +38,9 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MIN_EDITORIAL = 20
 MIN_GOLDEM_VARIANTS = 300
 MIN_LINEUP_RANK = 50
+# 중국 마스터+(cn_master)는 새 세트 랭크 초기화·표본 감소로 몇 행까지 줄어든다(2026-12-07 5행 · 12-08 18행).
+# 0행이면 수집 자체가 실패한 것이라 실패로 보고, 그 위는 경고만 남기고 배포한다.
+MIN_LINEUP_RANK_CN_MASTER = 1
 MIN_CLUSTERS = 30
 MIN_AUGMENT_SHARE = 0.5
 MIN_CHAMPION_JOIN = 0.90
@@ -379,9 +382,16 @@ def main():
         problems.append("(e) 구간 라벨이 틀렸다: '골드 이하' 구간 %s · low 라벨 '%s'(기대 '%s')"
                         % (gold_labels, low_label, LOW_BUCKET_LABEL))
     rank_rows = diag.get("lineupRankRows") or {}
-    for scope in ("cn_plat", "cn_master"):
-        if (rank_rows.get(scope) or 0) < MIN_LINEUP_RANK:
-            problems.append("数据检索器 %s 조합이 %s행뿐이다 (최소 %d)" % (scope, rank_rows.get(scope), MIN_LINEUP_RANK))
+    if (rank_rows.get("cn_plat") or 0) < MIN_LINEUP_RANK:
+        problems.append("数据检索器 cn_plat 조합이 %s행뿐이다 (최소 %d)"
+                        % (rank_rows.get("cn_plat"), MIN_LINEUP_RANK))
+    cn_master_rows = rank_rows.get("cn_master") or 0
+    if cn_master_rows < MIN_LINEUP_RANK_CN_MASTER:
+        problems.append("数据检索器 cn_master 조합이 %d행이다 (완전 수집 실패: 최소 %d)"
+                        % (cn_master_rows, MIN_LINEUP_RANK_CN_MASTER))
+    elif cn_master_rows < MIN_LINEUP_RANK:
+        warnings.append("数据检索器 cn_master 조합이 %d행뿐이다 (예전 기준 %d · 표본 적어 경고만)"
+                        % (cn_master_rows, MIN_LINEUP_RANK))
     if (diag.get("clusters") or 0) < MIN_CLUSTERS:
         problems.append("metatft 클러스터가 %s개뿐이다 (최소 %d)" % (diag.get("clusters"), MIN_CLUSTERS))
     detail = diag.get("detail") or {}
