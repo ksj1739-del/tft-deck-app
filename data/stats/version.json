@@ -1,15 +1,15 @@
 {
-  "contentHash": "1aa8007a04e9dc29",
+  "contentHash": "6ec746f6f85ed714",
   "files": {
-    "augments": "97afcb273886a400",
-    "champions": "3493b00ac697ef14",
-    "items": "0dd2e89c40df2e16",
-    "traits": "98661737cb0c1a7c"
+    "augments": "27c7f99b53ca233f",
+    "champions": "20396db73e922d43",
+    "items": "fa05d1580275651a",
+    "traits": "8db123bc4bca8cb0"
   },
-  "generatedAt": "2026-12-05T02:17:19Z",
+  "generatedAt": "2026-12-09T08:16:19Z",
   "patch": "19.1",
-  "patchGlobal": "19.1b",
-  "qqBuild": "19.1.6072346",
+  "patchGlobal": "19.1c",
+  "qqBuild": "19.1.6086653",
   "schemaVersion": 1,
   "set": "s19",
   "setNumber": 19,
@@ -20,8 +20,8 @@
     "lolqqStatic": "ok",
     "metatftDetail": "ok",
     "metatftLookup": "ok",
-    "metatftStats": "missing",
+    "metatftStats": "ok",
     "namesKo": "ok"
   },
-  "statDate": "2026-12-04"
+  "statDate": "2026-12-08"
 }

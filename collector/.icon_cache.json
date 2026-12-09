@@ -8,33 +8,6 @@
   "sha1": "601301a02f97b113492270096febec189da61346",
   "srcSha1": "6861335b6bf23b79a4055a42b197bade6959bbc7"
  },
- "assets/maps/tft/icons/tft18/tft18_blastpotion.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"6a824dbf-46fb\"",
-  "file": "4f143da07ef0.webp",
-  "lastModified": "Sun, 16 Aug 2026 23:54:39 GMT",
-  "px": 64,
-  "sha1": "09e63e68396eb401924e7dd06fb829acc3b05622",
-  "srcSha1": "b4a1b77994e260dd5b668e9a917a9321726c4b7d"
- },
- "assets/maps/tft/icons/tft18/tft18_healthpotion.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"6a824dbd-3b42\"",
-  "file": "83852fc9f8f5.webp",
-  "lastModified": "Sun, 16 Aug 2026 23:54:37 GMT",
-  "px": 64,
-  "sha1": "d9f9adba85343000a299a8e49532a1134c20ba62",
-  "srcSha1": "428d26341ae6fe6dc986069d822b916049f3dbf9"
- },
- "assets/maps/tft/icons/tft18/tft18_manapotion.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"6a824dc4-3a58\"",
-  "file": "b9a31b16115e.webp",
-  "lastModified": "Sun, 16 Aug 2026 23:54:44 GMT",
-  "px": 64,
-  "sha1": "26e6a8b5372b5268ae192398f213b2f6f44fd9dd",
-  "srcSha1": "96d228af7af31d0fffd5ef4019b42de461bae39e"
- },
  "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_3_4_time.png": {
   "enc": "webp-q80-m6",
   "etag": "\"9ff38492f53349cd2b8c2ac3a287bf96\"",
@@ -5101,14 +5074,5 @@
   "px": 64,
   "sha1": "66e274975fccef7095c278b167d4e7f265f26d66",
   "srcSha1": "239cc199c8b6ec753dc5bb65c398aab4b1676431"
- },
- "https://game.gtimg.cn/images/lol/act/img/tft/original-image/t_rakan19_spellicon.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"6afd85e0-18b0\"",
-  "file": "363ae2844b7c.webp",
-  "lastModified": "Wed, 18 Nov 2026 11:02:56 GMT",
-  "px": 128,
-  "sha1": "b022e493117ebfdba53b8e8de2ee9a3cef72211f",
-  "srcSha1": "05c1802b9e8d4a27d138682cd11330a65876e4b1"
  }
 }

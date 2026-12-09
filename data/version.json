@@ -1,22 +1,22 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "85523b02e9ef9c60",
-  "deckCount": 69,
+  "contentHash": "6dd2b847a2311822",
+  "deckCount": 67,
   "dictionarySource": {
     "names": "metatft",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 27,
-  "generatedAt": "2026-12-05T02:13:54Z",
+  "editorialCount": 28,
+  "generatedAt": "2026-12-09T08:12:27Z",
   "globalOnlyCount": 0,
-  "metaCompCount": 63,
+  "metaCompCount": 61,
   "metatftClusterId": 430,
   "metatftSet": "TFTSet19",
   "onlyInChinaCount": 6,
-  "patch": "19.1",
+  "patch": "16.23",
   "patchGlobal": "19.1",
-  "qqBuild": "19.1.6072346",
-  "qqPatchStart": "2026-12-03T04:00:00+08:00",
+  "qqBuild": "16.23.8448884",
+  "qqPatchStart": "2026-12-03T07:00:00+08:00",
   "schemaVersion": 2,
   "set": "s19",
   "setNumber": 19,
@@ -40,11 +40,9 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-04",
-  "teamCodeCount": 69,
+  "statDate": "2026-12-09",
+  "teamCodeCount": 67,
   "untranslatedIds": [
-    "DA_BlindBoxIIPlus",
-    "DA_GainGoldPlus",
-    "DA_Rakan19_Clone"
+    "DA_GainGoldPlus"
   ]
 }

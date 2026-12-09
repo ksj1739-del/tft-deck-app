@@ -1,11 +1,8 @@
 {
- "bytes": 1163260,
- "count": 568,
+ "bytes": 1158278,
+ "count": 564,
  "files": {
   "assets/maps/tft/icons/augments/hexcore/hardcommit_iii.png": "eb04c410d3d4.webp",
-  "assets/maps/tft/icons/tft18/tft18_blastpotion.png": "4f143da07ef0.webp",
-  "assets/maps/tft/icons/tft18/tft18_healthpotion.png": "83852fc9f8f5.webp",
-  "assets/maps/tft/icons/tft18/tft18_manapotion.png": "b9a31b16115e.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_3_4_time.png": "4e3912ab798e.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_4_4_time.png": "de3ffc86c61b.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_advancedloan.png": "2fd0ac326900.webp",
@@ -568,11 +565,10 @@
   "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_knowledgedownloadii.png": "e3f5432668f5.webp",
   "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduet.png": "cbfe0837acb3.webp",
   "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduetii.png": "4434f6b5cb0b.webp",
-  "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduetiii.png": "b48b7a50c3ee.webp",
-  "https://game.gtimg.cn/images/lol/act/img/tft/original-image/t_rakan19_spellicon.png": "363ae2844b7c.webp"
+  "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduetiii.png": "b48b7a50c3ee.webp"
  },
- "generatedAt": "2026-12-04T14:38:11Z",
- "hash": "ac6084fb0577556f38560f5e736455dee7053489",
+ "generatedAt": "2026-12-09T08:20:26Z",
+ "hash": "33ba75b84c3b8103687d4ada886841a6aeed1b18",
  "schemaVersion": 1,
  "zip": "icons.zip"
 }
