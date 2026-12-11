@@ -1,15 +1,15 @@
 {
-  "contentHash": "1683dc93c723c707",
+  "contentHash": "e518e504e05b4178",
   "files": {
-    "augments": "26b0a923e04f6805",
-    "champions": "e1322dcf8843149c",
-    "items": "a24dfedf77717396",
-    "traits": "c8ea2907856d656f"
+    "augments": "b42a3282e0c33c29",
+    "champions": "f88f3530185f5859",
+    "items": "436661994ba88fae",
+    "traits": "e71b2a4cc91f21d3"
   },
-  "generatedAt": "2026-12-10T08:45:48Z",
+  "generatedAt": "2026-12-11T10:01:29Z",
   "patch": "19.1",
   "patchGlobal": "19.1c",
-  "qqBuild": "19.1.6105414",
+  "qqBuild": "19.1.6110175",
   "schemaVersion": 1,
   "set": "s19",
   "setNumber": 19,
@@ -23,5 +23,5 @@
     "metatftStats": "ok",
     "namesKo": "ok"
   },
-  "statDate": "2026-12-09"
+  "statDate": "2026-12-10"
 }

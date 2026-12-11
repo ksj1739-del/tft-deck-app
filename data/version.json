@@ -1,22 +1,22 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "cb2fffd1023dc3c7",
+  "contentHash": "94b089fefdd0dd3f",
   "deckCount": 70,
   "dictionarySource": {
     "names": "metatft",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 28,
-  "generatedAt": "2026-12-10T08:42:15Z",
+  "editorialCount": 29,
+  "generatedAt": "2026-12-11T09:57:47Z",
   "globalOnlyCount": 0,
   "metaCompCount": 63,
   "metatftClusterId": 430,
   "metatftSet": "TFTSet19",
   "onlyInChinaCount": 7,
-  "patch": "16.24",
+  "patch": "19.1",
   "patchGlobal": "19.1",
-  "qqBuild": "16.24.8458005",
-  "qqPatchStart": "2026-12-10T06:00:00+08:00",
+  "qqBuild": "19.1.6110175",
+  "qqPatchStart": "2026-12-03T04:00:00+08:00",
   "schemaVersion": 2,
   "set": "s19",
   "setNumber": 19,
@@ -40,7 +40,7 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-10",
+  "statDate": "2026-12-11",
   "teamCodeCount": 70,
   "untranslatedIds": [
     "DA_GainGoldPlus"
