@@ -1,8 +1,9 @@
 {
- "bytes": 1158278,
+ "bytes": 1155482,
  "count": 564,
  "files": {
   "assets/maps/tft/icons/augments/hexcore/hardcommit_iii.png": "eb04c410d3d4.webp",
+  "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_100percent_chance_of_slay.png": "93c639328cce.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_3_4_time.png": "4e3912ab798e.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_4_4_time.png": "de3ffc86c61b.webp",
   "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_advancedloan.png": "2fd0ac326900.webp",
@@ -372,7 +373,6 @@
   "https://cdn.metatft.com/file/metatft/champions/da_ziggs19.png": "afe46705e633.webp",
   "https://cdn.metatft.com/file/metatft/champions/da_zoe19.png": "282dace63c74.webp",
   "https://cdn.metatft.com/file/metatft/champions/tft19_demonvision_infernalidol.png": "ddd4ad3df1b1.webp",
-  "https://cdn.metatft.com/file/metatft/champions/tft19_seraphine.png": "99ce69103797.webp",
   "https://cdn.metatft.com/file/metatft/items/da_adaptivehelm.png": "be0eb24b92d0.webp",
   "https://cdn.metatft.com/file/metatft/items/da_adaptivehelm_radiant.png": "0e22e780757d.webp",
   "https://cdn.metatft.com/file/metatft/items/da_arcanist19_emblem.png": "68193582ca2a.webp",
@@ -567,8 +567,8 @@
   "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduetii.png": "4434f6b5cb0b.webp",
   "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_strangeduetiii.png": "b48b7a50c3ee.webp"
  },
- "generatedAt": "2026-12-09T08:20:26Z",
- "hash": "33ba75b84c3b8103687d4ada886841a6aeed1b18",
+ "generatedAt": "2026-12-16T10:36:44Z",
+ "hash": "695206b21d6603936669faa6ef76f2ad2f9675c1",
  "schemaVersion": 1,
  "zip": "icons.zip"
 }

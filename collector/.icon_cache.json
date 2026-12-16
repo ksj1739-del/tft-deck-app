@@ -8,6 +8,15 @@
   "sha1": "601301a02f97b113492270096febec189da61346",
   "srcSha1": "6861335b6bf23b79a4055a42b197bade6959bbc7"
  },
+ "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_100percent_chance_of_slay.png": {
+  "enc": "webp-q80-m6",
+  "etag": "\"20b0dc35c29da66aa7babbfea2b1c59a\"",
+  "file": "93c639328cce.webp",
+  "lastModified": "Tue, 01 Dec 2026 23:37:50 GMT",
+  "px": 64,
+  "sha1": "1c45b9451515f1c80f1e3b7c1ab5a1594f459de5",
+  "srcSha1": "6f64cb5d1b02a1c150c8c6dec4ce8cdad62fdbf3"
+ },
  "https://cdn.metatft.com/file/metatft/augments/t_augmenticon_3_4_time.png": {
   "enc": "webp-q80-m6",
   "etag": "\"9ff38492f53349cd2b8c2ac3a287bf96\"",
@@ -3328,15 +3337,6 @@
   "px": 128,
   "sha1": "a37e5173034ddfc23b648ea39a0d6c524f9a752c",
   "srcSha1": "c4eebaf5b885e3f3da013ad02efd1b584d39b302"
- },
- "https://cdn.metatft.com/file/metatft/champions/tft19_seraphine.png": {
-  "enc": "webp-q80-m6",
-  "etag": "\"d7365d8a9b4eca201d097004caf3a4e2\"",
-  "file": "99ce69103797.webp",
-  "lastModified": "Wed, 18 Nov 2026 09:40:12 GMT",
-  "px": 128,
-  "sha1": "9f8c77fa8df7ad07e9d0c636ca1fae0abe9170c8",
-  "srcSha1": "ec2107a739f19b0b4b7e3b9751317597dc78b488"
  },
  "https://cdn.metatft.com/file/metatft/items/da_adaptivehelm.png": {
   "enc": "webp-q80-m6",
