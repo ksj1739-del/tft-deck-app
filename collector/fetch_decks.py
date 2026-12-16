@@ -5,9 +5,9 @@ lol.qq.com/tft 덱 데이터를 한국어로 모아 decks.json(v2)을 만든다.
 
 원천 넷을 합친다(설계 §4):
   E  편집 덱 lineup_detail_total                 — 단계별 보드·운영 텍스트·증강
-  W  胜率阵容 목록 5구간 + 상세                    — 그룹/조합, 중국 한정 덱의 등급 근거가 되는 표본
+  W  胜率阵容 목록 구간(전체·마스터+·다이아+·실버 이하) + 상세 — 그룹/조합, 중국 한정 덱의 등급 근거가 되는 표본
   R  数据检索器 lineup_rank(플래+ / 마스터+, 3일)  — 정밀 참고치
-  M  metatft comps_stats(앱 구간 5 + 비교 스코프 3) · comps_data · comp_details — 조합 덱의 수치·등급,
+  M  metatft comps_stats(앱 구간 4 + 비교 스코프 3) · comps_data · comp_details — 조합 덱의 수치·등급,
      글로벌/KR 비교, 레벨별 빌드업
 
 덱 목록(2026-09-19) = metatft 조합 덱(kind=meta, 구간별 metatft 등급; 가장 비슷한 lol.qq 그룹이 있으면 그 보드·편집 덱·
@@ -2261,7 +2261,7 @@ def main(argv=None):
         status["lolqqStatic"] = "missing"
         warn("lol.qq 정적 도감을 받지 못해 胜率阵容을 쓸 수 없다: %s" % exc)
 
-    # --- 胜率阵容 목록 5구간 --------------------------------------------------
+    # --- 胜率阵容 목록 구간 --------------------------------------------------
     lists, list_dates, list_counts = {}, {}, {}
     if static:
         for bucket, _, part in merge.BUCKETS:

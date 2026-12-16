@@ -36,7 +36,8 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 
 # 소스별 최소 행수(설계 §4.6)
 MIN_EDITORIAL = 20
-MIN_GOLDEM_VARIANTS = 300
+# 기본 구간(전체)의 胜率阵容 조합 최소 수. 골드~에메랄드 구간은 2026-12-16 뺐다.
+MIN_DEFAULT_VARIANTS = 300
 MIN_LINEUP_RANK = 50
 # 중국 마스터+(cn_master)는 새 세트 랭크 초기화·표본 감소로 몇 행까지 줄어든다(2026-12-07 5행 · 12-08 18행).
 # 0행이면 수집 자체가 실패한 것이라 실패로 보고, 그 위는 경고만 남기고 배포한다.
@@ -64,7 +65,9 @@ LEVEL_RANGE = (3, 11)
 WINRATE_TOLERANCE = 0.06
 PRECISE_TOLERANCE = 0.01
 # 胜率阵容 구간(앱 칩 순서)과 구간별 등급 기준(buckets[b].gradeCuts).
-BUCKET_ORDER = ("all", "master", "diamond", "goldem", "low")
+# goldem(골드~에메랄드)은 2026-12-16 뺐다 — deck_merge.BUCKETS 와 같아야 한다.
+BUCKET_ORDER = ("all", "master", "diamond", "low")
+DEFAULT_BUCKET = "all"
 GRADE_CUT_KEYS = ("S", "A", "B", "C", "minSample", "shrinkK", "shrinkTo")
 # adjAvg 를 실린 shrinkK·shrinkTo 로 다시 계산했을 때 허용 차이(avg 가 소수 둘째 자리로 반올림돼 실린다).
 ADJ_AVG_TOLERANCE = 0.02
@@ -370,11 +373,14 @@ def main():
     if dropped_editorials:
         print("출처 없는 편집 독립 덱(이번 패치 전 편집, 통계 없음)으로 뺀 덱 %d개: %s"
               % (len(dropped_editorials), ", ".join(dropped_editorials)))
-    goldem_rows = ((diag.get("winrate") or {}).get("goldem") or {}).get("variants") or 0
-    if goldem_rows < MIN_GOLDEM_VARIANTS:
-        problems.append("胜率阵容 골드~에메랄드 조합이 %d개뿐이다 (최소 %d)" % (goldem_rows, MIN_GOLDEM_VARIANTS))
-    if not (buckets.get("goldem") or {}).get("default"):
-        problems.append("기본 구간 goldem 이 buckets 에 없다")
+    default_rows = ((diag.get("winrate") or {}).get(DEFAULT_BUCKET) or {}).get("variants") or 0
+    if default_rows < MIN_DEFAULT_VARIANTS:
+        problems.append("胜率阵容 기본 구간(%s) 조합이 %d개뿐이다 (최소 %d)"
+                        % (DEFAULT_BUCKET, default_rows, MIN_DEFAULT_VARIANTS))
+    if not (buckets.get(DEFAULT_BUCKET) or {}).get("default"):
+        problems.append("기본 구간 %s 이 buckets 에 없다" % DEFAULT_BUCKET)
+    if "goldem" in buckets:
+        problems.append("뺀 구간 goldem 이 buckets 에 남았다")
     # (e) 구간 라벨: low 는 골드를 빼고 센 아이언~실버라 '골드 이하'가 아니라 '실버 이하'다.
     gold_labels = sorted(key for key, meta in buckets.items() if "골드 이하" in str((meta or {}).get("label") or ""))
     low_label = (buckets.get("low") or {}).get("label")
@@ -488,7 +494,7 @@ def main():
             if stat.get("pick") is None or abs(stat["pick"] - (stat.get("n") or 0) / float(cuts["boards"])) > 0.00006:
                 problems.append("조합 덱 %s 구간 %s pick %s 가 n/전체 보드와 다르다" % (label, key, stat.get("pick")))
         if graded:
-            want_tier = graded.get("goldem") or min(graded.values(), key="SABCD".index)
+            want_tier = graded.get(DEFAULT_BUCKET) or min(graded.values(), key="SABCD".index)
             if deck.get("tier") != want_tier or deck.get("tierOrder") != "SABCD".index(want_tier):
                 problems.append("조합 덱 %s tier %s/%s 가 기본 구간(없으면 최고) 등급 %s 와 다르다"
                                 % (label, deck.get("tier"), deck.get("tierOrder"), want_tier))
@@ -524,7 +530,7 @@ def main():
         if compared and not (block.get("onlyInChina") and (deck.get("sources") or {}).get("onlyInChina")):
             problems.append("중국 한정 덱 %s 에 중국 한정 표시(onlyInChina)가 없다" % label)
         # tier 는 기본 구간 등급(halfSA 라 S/A), 없으면 편집 등급, 둘 다 없으면 빈 문자열(deck_merge.tier_fields).
-        grade = ((deck.get("stats") or {}).get("goldem") or {}).get("grade")
+        grade = ((deck.get("stats") or {}).get(DEFAULT_BUCKET) or {}).get("grade")
         editorial_tier = deck.get("editorialTier") or ""
         want = (grade, "SABCD".index(grade)) if grade else (
             editorial_tier, EDITORIAL_TIER_ORDER.get(editorial_tier, 9) if editorial_tier else 9)
@@ -631,10 +637,10 @@ def main():
         rows += [((d.get("cnStats") or {}).get(key), True) for d in meta_decks]
         return [(s, percentile_graded) for s, percentile_graded in rows if s]
 
-    if not any(s.get("grade") for s, _ in lolqq_rows("goldem")):
-        problems.append("lol.qq 골드~에메랄드 등급이 하나도 없다")
-    if not any(((d.get("stats") or {}).get("goldem") or {}).get("grade") for d in meta_decks):
-        problems.append("metatft 골드~에메랄드 등급이 하나도 없다")
+    if not any(s.get("grade") for s, _ in lolqq_rows(DEFAULT_BUCKET)):
+        problems.append("lol.qq 기본 구간(%s) 등급이 하나도 없다" % DEFAULT_BUCKET)
+    if not any(((d.get("stats") or {}).get(DEFAULT_BUCKET) or {}).get("grade") for d in meta_decks):
+        problems.append("metatft 기본 구간(%s) 등급이 하나도 없다" % DEFAULT_BUCKET)
     for key in BUCKET_ORDER:
         if key not in buckets:
             continue
@@ -686,7 +692,7 @@ def main():
                        if x_avg <= y_avg - INVERSION_AVG_GAP and "SABCD".index(x_grade) > "SABCD".index(y_grade))
         if inverted:
             text = "구간 %s 원평균이 %.1f등 이상 좋은데 등급이 더 낮은 쌍 %d개" % (key, INVERSION_AVG_GAP, inverted)
-            if key == "goldem":
+            if key == DEFAULT_BUCKET:
                 problems.append(text)
             else:
                 warnings.append(text)
@@ -696,7 +702,7 @@ def main():
                 text = ("구간 %s S 등급 비율 %.0f%% (최대 %.0f%%, 등급 %d개)"
                         % (key, s_share * 100, MAX_S_SHARE * 100, len(with_grade)))
                 # 등급이 붙은 그룹이 적은 구간은 adjAvg 동률 하나로도 30% 를 넘어 경고로만 둔다. 기본 구간은 늘 막는다.
-                if key == "goldem" or len(with_grade) >= MIN_S_GATE_GROUPS:
+                if key == DEFAULT_BUCKET or len(with_grade) >= MIN_S_GATE_GROUPS:
                     problems.append(text)
                 else:
                     warnings.append(text)

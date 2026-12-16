@@ -29,20 +29,20 @@ SCOPES = (
 # 앱 구간(lol.qq 胜率阵容 구간과 같은 키)마다 comps_stats 를 전 지역으로 한 번씩 받는다. rank 는 사이트처럼 알파벳순.
 # low(앱 라벨 '실버 이하', deck_merge.BUCKETS): lol.qq tier_part 3 의 원래 라벨은 '黄金以下'지만 실제로는 골드를 빼고 센다 —
 # 2026-09-19 목록 5구간의 use_num/use_rate 역산 분모가 전체 2.88M ≈ 다이아+ 0.23M + 골드~에메랄드 1.94M + tier 3 0.70M 로
-# 겹침 없이 맞았다. 그래서 goldem 과 겹치지 않는 아이언~실버로 두고, 앱에도 '골드 이하'가 아니라 '실버 이하'로 보인다.
+# 겹침 없이 맞았다. 그래서 low 는 아이언~실버로 두고, 앱에도 '골드 이하'가 아니라 '실버 이하'로 보인다.
+# 골드~에메랄드(goldem) 구간은 2026-12-16 뺐다(deck_merge.BUCKETS 주석).
 RANK_ALL = "BRONZE,CHALLENGER,DIAMOND,EMERALD,GOLD,GRANDMASTER,IRON,MASTER,PLATINUM,SILVER"
 BUCKET_RANKS = (
     ("all", RANK_ALL),
     ("master", RANK_MASTER),
     ("diamond", "CHALLENGER,DIAMOND,GRANDMASTER,MASTER"),
-    ("goldem", "EMERALD,GOLD,PLATINUM"),
     ("low", "BRONZE,IRON,SILVER"),
 )
 # metatft 사이트의 조합 등급(main 번들 CompRow): 반올림 전 평균 등수 p 에 p<4.25 S, <4.5 A, <4.75 B, <5.0 C, 그 밖 D.
 # 부등호가 '<' 라 lol.qq 등급(deck_merge.grade_for, '≤')과 다르다.
 META_GRADE_CUTS = (("S", 4.25), ("A", 4.5), ("B", 4.75), ("C", 5.0))
 # 구간별 등급 표본 문턱(고정). 마스터+ 도 1000 으로 등급 받는 조합이 41개(2026-09-19)라 500 으로 낮추지 않았다.
-META_MIN_SAMPLE = {"all": 1000, "master": 1000, "diamond": 1000, "goldem": 1000, "low": 1000}
+META_MIN_SAMPLE = {"all": 1000, "master": 1000, "diamond": 1000, "low": 1000}
 # 사이트 조합 목록의 기본 최소 픽률(min_playrate): 로비당 인원(pick × 8)이 이보다 작으면 목록에서 숨긴다.
 META_MIN_PLAYRATE = 0.01
 LOBBY_SIZE = 8
@@ -146,7 +146,7 @@ def fetch_scope(fetch_json, rank, server, error_cls):
 
 def fetch_buckets(fetch_json, error_cls, warn=None):
     """
-    앱 구간 5개(BUCKET_RANKS)의 comps_stats. 전 지역(server 없음). 반환 ({구간: fetch_scope 결과}, 실패한 구간들).
+    앱 구간 4개(BUCKET_RANKS)의 comps_stats. 전 지역(server 없음). 반환 ({구간: fetch_scope 결과}, 실패한 구간들).
     '전체'는 10개 랭크 목록이 거부되면 rank 를 빼고 한 번 더 받는다(그때 ranks 는 빈 문자열).
     """
     out, failed = {}, []

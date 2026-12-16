@@ -22,7 +22,8 @@ from . import cdragon, lolqq, metatft
 SCHEMA_VERSION = 1
 FILE_NAMES = ("champions", "traits", "items", "augments")
 # 증강 도감의 중국 통계 요약이 기준으로 삼는 덱 구간. meta.cnStats 라벨과 같은 구간 행만 합산한다.
-CN_STATS_BUCKET = "goldem"
+# 골드~에메랄드 구간을 뺀 뒤(2026-12-16) 기본 구간은 전체다 — 덱 상세도 대부분 전체 구간에서 받는다.
+CN_STATS_BUCKET = "all"
 
 KIND_ORDER = {"completed": 0, "emblem": 1, "artifact": 2, "radiant": 3, "support": 4,
               "component": 5, "other": 6}
@@ -175,7 +176,7 @@ class DecksLink:
                 continue
             did = str(deck["id"])
             name = deck.get("name") or did
-            # 증강 성적은 덱마다 상세를 받은 구간(detailBucket)의 값이다. 대부분 골드~에메랄드지만
+            # 증강 성적은 덱마다 상세를 받은 구간(detailBucket)의 값이다. 대부분 전체 구간이지만
             # 그 구간에 없는 덱은 다이아+ 등에서 받는다. 행마다 구간을 적어 라벨이 섞이지 않게 한다.
             bucket = str(deck.get("detailBucket") or CN_STATS_BUCKET)
             for stat in deck.get("augmentStats") or []:
@@ -1407,7 +1408,7 @@ def build_augments(inputs, names, previous):
 
         deck_stats = sorted(inputs.decks.augment_stats.get(api, []), key=lambda s: (-s["n"], s["deck"]))
         # 요약은 meta.cnStats 라벨이 가리키는 구간 행만 합친다. 다른 구간(다이아+ 등) 행은 덱별 표에만
-        # 구간 이름과 함께 나온다 — 섞어 합치면 '중국 골드~에메랄드' 라벨이 틀린 말이 된다.
+        # 구간 이름과 함께 나온다 — 섞어 합치면 '중국 전체' 라벨이 틀린 말이 된다.
         base_rows = [s for s in deck_stats if s.get("bucket", CN_STATS_BUCKET) == CN_STATS_BUCKET]
         summary = None
         if base_rows:
@@ -1460,7 +1461,7 @@ def build_augments(inputs, names, previous):
         "version": version_block(inputs),
         "meta": {
             "editorTier": editor_meta,
-            "cnStats": {"source": "lolqq", "bucket": CN_STATS_BUCKET, "label": "중국 골드~에메랄드",
+            "cnStats": {"source": "lolqq", "bucket": CN_STATS_BUCKET, "label": "중국 전체",
                         "detailDate": inputs.decks.detail_date, "note": "덱별 상위 5개만 집계된다"},
         },
         "augments": rows,

@@ -9,7 +9,7 @@ lol.qq 胜率阵容(W) · 数据检索器(R) · 편집 덱(E)을 하나의 덱 �
 그룹 정체성에 대해: 설계는 그룹 키를 '주특성(id.개수) + 메인C' 로 적었지만, 실제 목록에서는
 lol.qq 한 그룹 안의 조합끼리 주특성 개수와 메인C 가 서로 다르다(골드~에메랄드 45그룹 → 122가지).
 그대로 키를 만들면 한 덱이 잘게 쪼개지므로, lol.qq 그룹 id 에 인코딩된 주특성 id 들과
-메인C 로 키를 만든다(개수는 변형 쪽에 남는다). 다섯 구간에서 같은 그룹이 같은 키가 된다.
+메인C 로 키를 만든다(개수는 변형 쪽에 남는다). 구간마다 같은 그룹이 같은 키가 된다.
 """
 
 import base64
@@ -22,21 +22,23 @@ from collections import OrderedDict
 # (키, 라벨, lol.qq tier_part)
 # low: lol.qq tier_part 3 의 원래 라벨은 '黄金以下'지만 실제로는 골드를 빼고 세고(metatft_comps.BUCKET_RANKS 주석),
 # metatft 쪽도 아이언~실버로 받는다. 골드 플레이어가 '골드 이하'를 고르면 아이언~실버 통계를 보게 되므로 '실버 이하'다.
+# 골드~에메랄드("goldem", lol.qq tier_part 2)는 2026-12-16 성주님 지시로 뺐다. lol.qq 胜率阵容 골드~에메랄드 목록이
+# 5개까지 줄어든 뒤로 이 구간은 쓰지 않는다 — 앱 구간 칩·수집·검증 모두 여기 BUCKETS 를 따른다.
 BUCKETS = (
     ("all", "전체", "255"),
     ("master", "마스터+", "0"),
     ("diamond", "다이아+", "1"),
-    ("goldem", "골드~에메랄드", "2"),
     ("low", "실버 이하", "3"),
 )
 BUCKET_LABELS = {key: label for key, label, _ in BUCKETS}
-DEFAULT_BUCKET = "goldem"
+# 기본 구간은 가장 넓은 '전체'다(예전에는 goldem 이었다). 앱은 buckets 에 default 표시가 붙은 구간을 먼저 연다.
+DEFAULT_BUCKET = "all"
 # 대표 변형과 상세 구간을 고르는 순서. 앱 기본 구간이 먼저다.
-BUCKET_PRIORITY = ("goldem", "all", "diamond", "master", "low")
-# 구간별 노출(상세 호출 대상) 상한. 앞 구간부터 채우고 그룹 중복은 뺀다.
-EXPOSURE_QUOTA = (("goldem", 40), ("all", 25), ("diamond", 15), ("master", 10), ("low", 10))
+BUCKET_PRIORITY = ("all", "diamond", "master", "low")
+# 구간별 노출(상세 호출 대상) 상한. 앞 구간부터 채우고 그룹 중복은 뺀다. 합은 상세 호출 상한(100).
+EXPOSURE_QUOTA = (("all", 50), ("diamond", 25), ("master", 15), ("low", 10))
 # 数据检索器 스코프가 어느 구간의 참고치인지. 4+ 는 넓은 구간, 7+ 는 마스터+.
-PRECISE_SCOPE_FOR_BUCKET = {"goldem": "cn_plat", "all": "cn_plat", "diamond": "cn_plat",
+PRECISE_SCOPE_FOR_BUCKET = {"all": "cn_plat", "diamond": "cn_plat",
                             "low": "cn_plat", "master": "cn_master"}
 
 # 등급: 구간마다 그 구간 그룹 분포로 기준을 잡는다(bucket_grade_cuts). 조정은 여기 상수 한 곳에서 한다.
