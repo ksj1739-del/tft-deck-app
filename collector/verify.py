@@ -32,7 +32,8 @@ MIN_DECKS = 10
 MIN_TRANSLATION_RATE = 0.95
 MIN_ITEM_KEYS = 20
 TEAM_CODE_LENGTH = 32 + len("TFTSet") + 2   # 접두사+슬롯 32자 + "TFTSetNN"
-MAX_FILE_BYTES = 2 * 1024 * 1024
+# 2026-12-17 metatft 뼈대 개편 이후 decks.json 은 1.9MB 대다(fetch_decks.MAX_FILE_BYTES 와 같다).
+MAX_FILE_BYTES = 3 * 1024 * 1024
 
 # 소스별 최소 행수(설계 §4.6)
 MIN_EDITORIAL = 20
@@ -543,14 +544,15 @@ def main():
     if sourceless:
         problems.append("(f) 출처 없는 편집 독립 덱(이번 패치 전 편집, 통계 없음)이 목록에 있다: %s" % sourceless[:5])
     # 모든 lol.qq 그룹·편집 독립 덱이 정확히 한 덱(조합 덱의 mergedGroups 또는 중국 한정 덱 자신)에 있거나,
-    # 출처 없는 편집 덱으로 빠졌어야(collector.merge.dropped) 한다.
+    # 탑덱 상한(chinaDropped) 혹은 출처 없는 편집 덱(dropped)으로 빠졌어야 한다.
     universe = (diag.get("merge") or {}).get("lolqqDecks")
     dropped_ids = list((diag.get("merge") or {}).get("dropped") or [])
+    china_dropped_ids = list((diag.get("merge") or {}).get("chinaDropped") or [])
     if not universe:
         problems.append("collector.merge.lolqqDecks(수집한 lol.qq 덱 목록)가 없다")
     else:
         seen = ([member for d in meta_decks for member in d.get("mergedGroups") or []] + [d.get("id") for d in china_decks]
-                + dropped_ids)
+                + dropped_ids + china_dropped_ids)
         missing_ids = sorted(set(universe) - set(seen))
         extra_ids = sorted(set(seen) - set(universe))
         twice = sorted({x for x in seen if seen.count(x) > 1})
@@ -560,9 +562,9 @@ def main():
             problems.append("뺀 덱(collector.merge.dropped %s)과 뺀 편집 덱(collector.editorialDropped %s)이 다르다"
                             % (dropped_ids, dropped_editorials))
         merged_count = sum(len(d.get("mergedGroups") or []) for d in meta_decks)
-        print("lol.qq 덱 %d개 = 조합 덱에 합침 %d(조합 덱 %d개) + 중국 한정 %d + 출처 없어 뺌 %d"
+        print("lol.qq 덱 %d개 = 조합 덱에 합침 %d(조합 덱 %d개) + 중국 한정 %d + 탑덱 밖으로 뺌 %d + 출처 없어 뺌 %d"
               % (len(universe), merged_count, sum(1 for d in meta_decks if d.get("mergedGroups")), len(china_decks),
-                 len(dropped_ids)))
+                 len(china_dropped_ids), len(dropped_ids)))
     # 상대 덱은 목록의 조합 덱만 가리킨다(목록에 없는 클러스터는 수집기가 뺀다).
     known_ids = set(ids)
     stray = [(d.get("id"), c.get("cluster")) for d in decks for c in ((d.get("global") or {}).get("counters") or [])
@@ -744,8 +746,9 @@ def main():
                         if unit.get("id") not in pet_ids:
                             problems.append("pet %s 가 catalog.pets 에 없다" % unit.get("id"))
             # 카드 보드가 이 편집 덱이면 최종 단계와 칸 수가 같아야 한다(pet 칸 포함).
+            # 2026-12-17 개편: metatft 조합 덱은 카드 보드가 metatft 클러스터 것이라 편집 덱 보드와 칸 수가 다를 수 있다(편집 덱은 보조).
             final = stages[-1]
-            if index_no == 0 and len(final.get("units") or []) != len(deck.get("units") or []):
+            if index_no == 0 and deck.get("kind") != "meta" and len(final.get("units") or []) != len(deck.get("units") or []):
                 problems.append("편집 덱 %s 최종 보드 %d칸과 카드 보드 %d칸이 다르다"
                                 % (label, len(final.get("units") or []), len(deck.get("units") or [])))
     if catalog.get("pets") and not pet_cells:
@@ -766,8 +769,11 @@ def main():
 
     # --- 실측 배치 방향 ---------------------------------------------------------
     # 수집기의 방향 판단을 믿지 않고, 실린 positions 를 편집 덱 최종 좌표와 다시 맞춰 본다.
+    # 이 검사는 lol.qq 배치를 쓰는 중국 한정 덱만 본다(metatft 조합 덱 배치는 metatft positioning 이라 다른 검사).
     matches = compared = 0
     for deck in decks:
+        if deck.get("kind") == "meta":
+            continue
         cells = deck.get("positions") or {}
         final = (((deck.get("editorial") or {}).get("stages") or [{}])[-1]).get("units") or []
         if not cells or not final:
@@ -779,7 +785,22 @@ def main():
             compared += 1
             if (top.get("row"), top.get("col")) == (unit["row"], unit["col"]):
                 matches += 1
-    has_positions = any(d.get("positions") for d in decks)
+    # metatft 조합 덱의 실측 배치: 칸이 판(1~4행 · 1~7열) 안이고 사용률이 0~1 인지.
+    bad_cells = []
+    for deck in meta_decks:
+        for uid, cells in (deck.get("positions") or {}).items():
+            if not cells or len(cells) > 3:
+                bad_cells.append((deck.get("id"), uid))
+                continue
+            for cell in cells:
+                if (not isinstance(cell.get("row"), int) or not 1 <= cell["row"] <= 4
+                        or not isinstance(cell.get("col"), int) or not 1 <= cell["col"] <= 7
+                        or not isinstance(cell.get("use"), (int, float)) or not 0 < cell["use"] <= 1):
+                    bad_cells.append((deck.get("id"), uid))
+                    break
+    if bad_cells:
+        problems.append("metatft 조합 덱 배치 칸이 판 밖이거나 사용률이 이상하다: %s" % bad_cells[:3])
+    has_positions = any(d.get("positions") for d in decks if d.get("kind") != "meta")
     if has_positions:
         if not compared or matches / float(compared) < MIN_POSITION_AGREEMENT:
             problems.append("positions 가 실렸는데 편집 좌표와 최빈 칸 일치율이 %d/%d" % (matches, compared))
@@ -787,7 +808,9 @@ def main():
             print("실측 배치 방향: 편집 좌표와 최빈 칸 일치 %d/%d (해석 %s)"
                   % (matches, compared, (diag.get("positions") or {}).get("mapping")))
     elif detail.get("position"):
-        warnings.append("실측 배치 방향 검사를 통과하지 못해 positions 를 싣지 않았다 (%s)" % diag.get("positions"))
+        warnings.append("실측 배치 방향 검사를 통과하지 못해 중국 한정 덱의 lol.qq positions 를 싣지 않았다 (%s)" % diag.get("positions"))
+    meta_with_positions = sum(1 for d in meta_decks if d.get("positions"))
+    print("metatft 조합 덱 배치: %d/%d 덱" % (meta_with_positions, len(meta_decks)))
 
     # --- 빌드업 -------------------------------------------------------------
     matched = [d for d in decks if d.get("global")]

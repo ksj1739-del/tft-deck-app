@@ -96,7 +96,9 @@ DETAIL_CALL_LIMIT = 100
 COMP_DETAIL_LIMIT = 90
 # KR 배지를 달 최소 표본.
 KR_MIN_SAMPLE = 300
-MAX_FILE_BYTES = 2 * 1024 * 1024
+# 2026-12-17 metatft 뼈대 개편으로 배지(comps_stats)와 metatft 배치·아이템 착용자·증강·빌드업이 모두 실려 1.9MB 대가 됐다.
+# 상한을 3MB 로 올려 다음 날 데이터가 조금 불어도 실패하지 않게 둠(앱은 크기 제한을 두지 않는다).
+MAX_FILE_BYTES = 3 * 1024 * 1024
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "data")
@@ -563,7 +565,11 @@ def metatft_dictionary(set_number, lookup, base):
     metatft 세트 사전 -> CommunityDragon ko_kr.json/en_us.json 꼴({sets: {N: {champions, traits}}, items}).
     그림은 metatft CDN 의 절대 주소다(asset_path 는 http 주소를 그대로 두고 앱도 그대로 쓴다).
     아이템은 이번 세트 것을 앞에, CDragon 의 기존 목록(base)을 뒤에 둔다 — Dictionary 는 같은 키면 앞의 것을 쓴다.
+    metatft lookup 의 특성 effects.style 숫자는 CDragon 과 체계가 다르다(metatft 1 브론즈·3 실버·4 골드·5 프리즘·6 고유,
+    CDragon 1·3·5·6·4). 2026-12-17 정규화: 여기서 CDragon 숫자로 옮겨 둠 — 그 전에는 style 4(골드)가 Dictionary.trait_style
+    에서 0(꺼짐)으로 떼어져 프리즘·골드 특성이 빠졌다(예: 6 경호대·4 무법자).
     """
+    metatft_style = {1: 1, 3: 3, 4: 5, 5: 6, 6: 4}
     champions = []
     for unit in lookup.get("units") or []:
         api = unit.get("apiName")
@@ -584,11 +590,16 @@ def metatft_dictionary(set_number, lookup, base):
         api = trait.get("apiName")
         if not api or not trait.get("name"):
             continue
+        effects = []
+        for effect in trait.get("effects") or []:
+            row = dict(effect or {})
+            row["style"] = metatft_style.get(row.get("style"), row.get("style"))
+            effects.append(row)
         traits.append({
             "apiName": api,
             "name": trait["name"],
             "icon": METATFT_TRAIT_ICON % api.lower(),
-            "effects": trait.get("effects") or [],
+            "effects": effects,
         })
     items = []
     for group, is_augment in (("items", False), ("armory_items", False), ("augments", True)):
@@ -1267,10 +1278,18 @@ def build_editorial_deck(editorial, ctx):
 
 # ----------------------------------------------------------------------------
 # metatft 조합 덱(kind=meta): 구간별 metatft 등급이 있는 클러스터 + 거기 합쳐진 lol.qq 그룹(2026-09-19 계약)
+# 2026-12-17 개편: 뼈대는 항상 metatft(보드·아이템·특성·증강·배치·수치). lol.qq 는 합쳐진 덱의 편집 덱·중국 통계·변형만
+# 덧붙인다. 중국 한정 덱은 탑덱 CHINA_TOP_N 개만 목록에 남긴다.
 # ----------------------------------------------------------------------------
 
-# 대표 유닛이 보드보다 많을 때 남길 수: 가장 흔한 최종 레벨(8~10 사이로 자른다).
-GLOBAL_BOARD_MIN = 8
+# metatft 클러스터 보드(units_string)는 자르지 않는다 — 사이트 덱 행과 같은 유닛 전부(8~11명)를 싣는다.
+# (예전에는 보드 상한 8~10명으로 잘라 23개 클러스터에서 유닛이 빠졌다.)
+# metatft 고정 모집단의 아이템 착용자(itemNames)에서 싣는 아이템 수(사용 많은 순).
+METATFT_WEARER_ITEMS = 12
+# comp_augment_tiers 등급 순서(S → A).
+AUGMENT_TIER_ORDER = {"S": 0, "A": 1, "B": 2, "C": 3, "D": 4}
+# lol.qq 매칭에 실패한 중국 한정 덱 중 목록에 남기는 탑덱 수(기본 구간 등급 → adjAvg 순).
+CHINA_TOP_N = 3
 # lol.qq 그룹·편집 독립 덱을 가장 비슷한 조합 덱에 합치는 유사도. 이 이상이면 합치고, SIMILARITY_THRESHOLD(0.5) 이상이면
 # 덱 캐리가 그 클러스터 이름(name[] 의 unit 항목)에 있을 때만 합친다. 빌드 표본 상위 캐리는 보지 않는다
 # (423009 나무정령 이즈리얼 드레이븐에 장로 드래곤 덱이 붙던 원인).
@@ -1369,73 +1388,156 @@ def merged_variants(rep_group, groups, dic, static, linked):
     return out
 
 
-def build_merged_deck(members, scores, works, ctx):
+def attach_qq_extras(deck, work, members, scores, works, ctx):
     """
-    한 클러스터에 합쳐진 lol.qq 덱들 -> 조합 덱의 lol.qq 쪽 내용(보드·단계·배치·증강·아이템 착용자·핵심 유닛·cn 빌드업·
-    덱 코드·긴 이름은 대표 것). 대표 = 합쳐진 그룹 중 기본 구간 표본이 가장 큰 것(같으면 유사도가 높은 것), 그룹 없이
-    편집 독립 덱만 합쳐졌으면 그 덱. 편집 덱은 대표에 있는 것만 잇는다 — 다른 그룹 것을 빌려 오면 카드 보드(대표 보드)와
-    편집 최종 보드가 어긋난다. id·kind·등급·수치는 부르는 쪽이 metatft 값으로 채우고, 대표에서 복사된 finalLevel(편집 덱
-    needLevel·그룹 인원)도 나중에 metatft 최종 레벨 분포 1위로 덮는다.
-    반환 (덱, 작업 객체, 잇지 못한 편집 덱 id 들).
+    metatft 조합 덱에 합쳐진 lol.qq 덱들(같은 클러스터로 매칭된 그룹·편집 독립 덱)의 보조 내용을 덧붙인다.
+    2026-12-17 개편: 뼈대(보드·아이템·특성·증강·배치·핵심 유닛·아이템 착용자·레벨 분포·수치)는 항상 metatft 값이고,
+    lol.qq 는 거기 덮어쓰지 않는다. 여기서 붙이는 것은 표에 '편집 덱'으로 드러나는 작가 내용(편집 덱·단계 보드·작가 증강·메모),
+    참고 줄의 중국 통계(cnStats), '비슷한 구성' 변형뿐이다.
+    대표 = 합쳐진 그룹 중 기본 구간 표본이 가장 큰 것(같으면 유사도가 높은 것), 그룹 없이 편집 독립 덱만 합쳐졌으면 그 덱.
+    편집 덱은 대표에 있는 것만 잇는다. 반환: 잇지 못한 편집 덱 id 들.
     """
-    def default_n(deck):
-        return ((deck.get("stats") or {}).get(merge.DEFAULT_BUCKET) or {}).get("n") or 0
+    def default_n(item):
+        return ((item.get("stats") or {}).get(merge.DEFAULT_BUCKET) or {}).get("n") or 0
 
-    def total_n(deck):
-        return sum((s or {}).get("n") or 0 for s in (deck.get("stats") or {}).values())
+    def total_n(item):
+        return sum((s or {}).get("n") or 0 for s in (item.get("stats") or {}).values())
 
     groups = [d for d in members if d["kind"] == "group"]
     rep = max(groups or members, key=lambda d: (default_n(d), scores[d["id"]], total_n(d), d["id"]))
     rest = sorted((d for d in members if d is not rep), key=lambda d: (-scores[d["id"]], -default_n(d), d["id"]))
     rep_work = works[rep["id"]]
 
-    deck = dict(rep)
-    linked = {e["id"] for e in [deck.get("editorial")] + list(deck.get("moreEditorials") or []) if e}
+    if rep.get("editorial"):
+        deck["editorial"] = rep["editorial"]
+        if rep.get("editorialTier"):
+            deck["editorialTier"] = rep["editorialTier"]
+        if rep.get("moreEditorials"):
+            deck["moreEditorials"] = rep["moreEditorials"]
+        if rep.get("nameCn"):
+            deck["nameCn"] = rep["nameCn"]
+        if rep.get("notesCn"):
+            deck["notesCn"] = rep["notesCn"]
+        if rep.get("author"):
+            deck["author"] = rep["author"]
+    linked = {e["id"] for e in [rep.get("editorial")] + list(rep.get("moreEditorials") or []) if e}
     unlinked = []
     for member in rest:
         member_work = works[member["id"]]
-        for editorial in [member_work.get("editorial")] + list(member_work.get("moreEditorials") or []):
+        for editorial in [member.get("editorial")] + list(member.get("moreEditorials") or []):
             if editorial and editorial["id"] not in linked:
                 unlinked.append(editorial["id"])
+
     if rep_work.get("group"):
         member_groups = [works[d["id"]]["group"] for d in [rep] + rest if works[d["id"]].get("group")]
-        deck["variants"] = merged_variants(rep_work["group"], member_groups, ctx.dic, ctx.static, linked)
+        variants = merged_variants(rep_work["group"], member_groups, ctx.dic, ctx.static, linked)
+        if variants:
+            deck["variants"] = variants
     if rep.get("stats"):
         # 대표 그룹의 lol.qq 구간 수치(등급 포함) 그대로. 참고용이고 덱 등급·정렬에는 쓰지 않는다.
         deck["cnStats"] = rep["stats"]
     deck["mergedGroups"] = [d["id"] for d in [rep] + rest]
-    work = dict(rep_work, members=[(d, works[d["id"]]) for d in rest])
-    return deck, work, unlinked
+    work["group"] = rep_work.get("group")
+    work["editorial"] = rep_work.get("editorial")
+    work["wBoard"] = rep_work.get("wBoard")
+    work["members"] = [(d, works[d["id"]]) for d in rest]
+    return unlinked
 
 
-def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
+def meta_unit_id(dic, token):
+    """metatft 클러스터·상세의 유닛 토큰 -> 사전에서 풀리는 id. 챔피언 형태는 champion_id 로 접고 소환물·모르는 id 는 원문 그대로 둔다."""
+    token = str(token or "").strip()
+    if not token:
+        return None
+    return champion_id(dic, token) or token
+
+
+def meta_builds(dic, info, details):
     """
-    합쳐진 lol.qq 덱이 없는 조합 덱(예전 전용 덱 빌더 그대로). 보드는 대표 유닛(units_string)이고 좌표가 없다.
-    아이템은 comps_data builds 의 유닛별 1순위 3아이템, 캐리 순위는 빌드 표본(아이템 3개를 든 보드 수) 순이되
-    metatft 가 덱 이름에 쓴 유닛(name_string)을 앞에 둔다 — 2026-09-16 대상 20개 중 16개는 표본 1위와 같고,
-    나머지 넷은 탱커가 표본 1위라 '세트 · 개화' 처럼 metatft 이름(개화 아리)과 어긋났다.
-    성급·핵심 유닛·최종 레벨은 comp_details(unit_stats·final_levels)에서 온다. 사전으로 풀리는 유닛이 없으면 (None, None).
+    metatft builds -> (1순위 {uid: [item id]}, 대체 {uid: [item id]}).
+    1순위는 comps_data builds(사이트 덱 행이 그리는 값, 유닛별 표본 가장 큰 빌드)에서, 대체는 comp_details builds 의
+    같은 유닛 다음 빌드(1순위와 다른 조합)에서 가져온다.
+    """
+    main, backup = {}, {}
+    for unit, items, _sample in mt.unit_builds((info or {}).get("builds")):
+        uid = meta_unit_id(dic, unit)
+        if uid and uid not in main:
+            main[uid] = list(items[:3])
+    for row in (details or {}).get("builds") or []:
+        uid = meta_unit_id(dic, (row or {}).get("unit"))
+        items = [str(i).strip() for i in row.get("buildName") or [] if str(i).strip()][:3]
+        if not uid or not items:
+            continue
+        if uid not in main:
+            main[uid] = items
+        elif uid not in backup and items != main[uid]:
+            backup[uid] = items
+    return main, backup
+
+
+def meta_detail_positions(dic, details, board_ids):
+    """metatft comp_details positioning -> 앱 배치. 보드에 있는 유닛만 남긴다."""
+    out = {}
+    for unit, cells in mt.metatft_positions(details).items():
+        uid = meta_unit_id(dic, unit)
+        if uid in board_ids and uid not in out:
+            out[uid] = cells
+    return out
+
+
+def meta_detail_wearers(dic, details, board_ids):
+    """metatft comp_details itemNames -> 아이템 착용자. 보드의 유닛만 남긴다."""
+    out = []
+    for row in mt.metatft_item_wearers(details, item_limit=METATFT_WEARER_ITEMS):
+        wearers = []
+        for entry in row.get("wearers") or []:
+            uid = meta_unit_id(dic, entry.get("unit"))
+            if uid not in board_ids:
+                continue
+            record = dic.unit(uid)
+            wearers.append({"id": record["id"], "name": record["name"],
+                            "n": entry.get("n"), "avg": entry.get("avg")})
+        if wearers:
+            out.append({"item": slim(dic.item(row["item"])), "wearers": wearers})
+    return out
+
+
+def meta_augments(dic, tiers):
+    """comp_augment_tiers 의 클러스터 증강(프로 추천, S·A) -> Augments. S 는 recommended, 나머지(A)는 alternatives."""
+    recommended, alternatives = [], []
+    for row in sorted(tiers or [], key=lambda r: (AUGMENT_TIER_ORDER.get(r.get("tier"), 9))):
+        ref = slim(dic.item(row["id"], augment=True))
+        if row.get("tier") == "S":
+            recommended.append(ref)
+        else:
+            alternatives.append(ref)
+    return {"recommended": recommended, "alternatives": alternatives}
+
+
+def build_meta_deck(cluster, info, details, ctx, patch_global, updated, augment_tiers=None):
+    """
+    metatft 조합 덱(kind=meta) 의 뼈대. 2026-12-17 개편: lol.qq 매칭 여부와 상관없이 모든 metatft 덱을 이 함수로 만든다.
+      - 보드: 클러스터 units_string 전체(자르지 않는다). 캐리는 metatft 이름(name_string) 유닛 → 빌드 표본 순.
+      - 아이템: comps_data builds 의 유닛별 1순위 3개(+ comp_details builds 의 대체 빌드 1개).
+      - 성급·핵심 유닛: comp_details unit_stats. 특성: traits_string(단계 순번 -> 인원수).
+      - 배치: comp_details positioning. 아이템 착용자: itemNames. 레벨 분포: final_levels. 증강: comp_augment_tiers.
+    사전으로 풀리는 유닛이 없으면 (None, None).
     id·등급·수치는 부르는 쪽이 채우고, finalLevel 은 부르는 쪽이 global.finalLevels 1위(같으면 낮은 쪽)로 다시 매긴다.
     """
     dic = ctx.dic
     did = "m-%s" % cluster["id"]
-    usage = mt.unit_usage(details)
-    final_level = mt.common_final_level(details)
+    usage = {}
+    for unit, row in mt.unit_usage(details).items():
+        uid = meta_unit_id(dic, unit)
+        if uid and uid not in usage:
+            usage[uid] = row
 
-    builds = [(champion_id(dic, unit), items, sample) for unit, items, sample in mt.unit_builds(info.get("builds"))]
-    build_items = {}
-    for uid, items, _ in builds:
-        if uid and uid not in build_items:
-            build_items[uid] = items
-    named = [champion_id(dic, token) for token in mt.split_ids(cluster["name"])]
-    carry_order = unique([uid for uid in named if uid in build_items] + [uid for uid, _, _ in builds])
+    build_items, backup_items = meta_builds(dic, info, details)
+    named = [meta_unit_id(dic, token) for token in mt.split_ids(cluster["name"])]
+    build_order = [meta_unit_id(dic, unit) for unit, _items, _sample in mt.unit_builds((info or {}).get("builds"))]
+    carry_order = unique([uid for uid in named if uid in build_items] + [uid for uid in build_order if uid])
 
-    ids = unique(champion_id(dic, uid) for uid in cluster["unitIds"])
-    cap = max(GLOBAL_BOARD_MIN, min(mt.GLOBAL_BOARD_MAX, final_level or mt.GLOBAL_BOARD_MAX))
-    if len(ids) > cap:
-        # 대표 유닛이 보드보다 많으면 아이템 빌드가 있는 유닛, 그다음 채용 보드가 많은 유닛을 남긴다.
-        ids.sort(key=lambda uid: (uid not in build_items, -((usage.get(uid) or {}).get("count") or 0)))
-        ids = ids[:cap]
+    ids = unique(meta_unit_id(dic, uid) for uid in cluster["unitIds"])
     if not ids:
         return None, None
 
@@ -1444,24 +1546,25 @@ def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
     units = []
     for uid in ids:
         record = dic.unit(uid)
+        star = (usage.get(uid) or {}).get("star")
         units.append({
             "id": record["id"],
             "name": record["name"],
             "nameEn": record.get("nameEn"),
             "cost": record.get("cost"),
             "icon": record.get("icon"),
-            "star": (usage.get(uid) or {}).get("star"),
+            "star": star if star is not None else 1,
             "carry": uid == carry_id,
             "row": None,
             "col": None,
             "items": [slim(dic.item(i)) for i in build_items.get(uid) or []],
-            "itemsBackup": [],
+            "itemsBackup": [slim(dic.item(i)) for i in backup_items.get(uid) or []],
         })
     units.sort(key=lambda u: (u["cost"] if u["cost"] is not None else 0, u["name"]))
     assign_carry_ranks(units, carry_id, order)
     carry = next((u for u in units if u.get("carryRank") == 1), None)
 
-    # 특성은 클러스터 traits_string(단계 순번) -> 인원수. 胜率阵容 덱처럼 켜진 시너지만, 주특성(name_string) 먼저.
+    # 특성은 클러스터 traits_string(단계 순번) -> 인원수. 켜진 시너지만, 주특성(name_string) 먼저.
     main_ids = {token for token in mt.split_ids(cluster["name"]) if token in dic.traits}
     traits = []
     for row in mt.cluster_traits(cluster["traitsString"], dic.trait_count):
@@ -1476,14 +1579,18 @@ def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
     main_traits = [t for t in traits if t["id"] in main_ids] or traits[:1]
 
     key_units = []
-    for unit, row in sorted(usage.items(), key=lambda pair: -pair[1]["count"]):
-        uid = champion_id(dic, unit)
+    for uid, row in sorted(usage.items(), key=lambda pair: -pair[1]["count"]):
         if not uid or any(k["id"] == uid for k in key_units):
             continue
         dic.unit(uid)
         key_units.append(dict(row["key"], id=uid))
         if len(key_units) >= merge.KEY_UNIT_LIMIT:
             break
+
+    board_ids = {u["id"] for u in units}
+    positions = meta_detail_positions(dic, details, board_ids)
+    wearers = meta_detail_wearers(dic, details, board_ids)
+    level_dist = mt.final_levels(details)
 
     deck = {
         "id": did,
@@ -1494,7 +1601,7 @@ def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
         "tier": "",
         "tierOrder": 9,
         "patch": patch_global or ctx.patch,
-        "finalLevel": final_level,
+        "finalLevel": mt.common_final_level(details),
         "carryId": (carry or {}).get("id"),
         "mainTraits": main_traits,
         "traits": traits,
@@ -1502,7 +1609,7 @@ def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
         "stats": {},
         "variants": [],
         "itemOrder": [],
-        "augments": {"recommended": [], "alternatives": []},
+        "augments": meta_augments(dic, (augment_tiers or {}).get(str(cluster["id"]))),
         "notesCn": {"items": "", "augments": ""},
         "author": "",
         "updatedAt": updated or "",
@@ -1511,6 +1618,12 @@ def build_meta_deck(cluster, info, details, ctx, patch_global, updated):
     }
     if key_units:
         deck["keyUnits"] = key_units
+    if positions:
+        deck["positions"] = positions
+    if wearers:
+        deck["itemWearers"] = wearers
+    if level_dist:
+        deck["levelDist"] = level_dist
     work = {"group": None, "matchUnits": cluster["units"], "editorial": None}
     return deck, work
 
@@ -1905,6 +2018,24 @@ def apply_details(deck, work, got, ctx):
             deck["positions"] = cells
 
 
+def apply_meta_detail_supplement(deck, got, ctx):
+    """
+    metatft 조합 덱에 lol.qq 상세에서 덧붙이는 것은 증강 성적(augmentStats)과 받은 구간 표시뿐이다.
+    보드·배치·핵심 유닛·아이템 착용자·레벨 분포·빌드업은 metatft 뼈대라 여기서 덮지 않는다.
+    """
+    detail = got.get(DETAIL_ALIASES[0])
+    if not detail:
+        return
+    deck["detailBucket"] = got["bucket"]
+
+    def augment_ref(item_id):
+        return slim(ctx.dic.item(item_id, augment=True))
+
+    stats = merge.augment_stats(detail, augment_ref)
+    if stats:
+        deck["augmentStats"] = stats
+
+
 # ----------------------------------------------------------------------------
 # metatft 대조
 # ----------------------------------------------------------------------------
@@ -2294,6 +2425,7 @@ def main(argv=None):
 
     # --- metatft (없어도 진행) ---------------------------------------------
     clusters, cluster_blob, meta_version = [], {}, {}
+    augment_tiers = {}
     try:
         cluster_blob = fetch_json(META_CLUSTER, timeout=90)
         meta_version = fetch_json(META_VERSION, timeout=30)
@@ -2320,6 +2452,11 @@ def main(argv=None):
         except SourceError as exc:
             diag["empty"].append("comps_data")
             warn("metatft comps_data 실패: %s" % exc)
+        # 클러스터별 프로 추천 증강(comp_augment_tiers, 고정 모집단). 없으면 덱 상세의 추천 증강만 빈다.
+        try:
+            augment_tiers = mt.fetch_augment_tiers(fetch_json, SourceError)
+        except SourceError as exc:
+            warn("metatft comp_augment_tiers 생략(덱 증강 추천이 빈다): %s" % exc)
     status["metatftStats"] = "ok" if len(scope_data) == len(mt.SCOPES) and comps_info else "missing"
     status["metatftBuckets"] = "ok" if len(bucket_data) == len(mt.BUCKET_RANKS) else "missing"
     patch_global = None
@@ -2432,20 +2569,20 @@ def main(argv=None):
                 warn("metatft comp_details %s 실패: %s" % (cid, exc))
 
     # --- 덱 목록 = metatft 조합 덱 + 중국 한정 덱 --------------------------------------------
+    # 2026-12-17 개편: 모든 metatft 조합 덱은 클러스터(보드·특성·아이템·성급·배치·증강)로 먼저 만들고,
+    # 거기에 합쳐진 lol.qq 그룹은 편집 덱·중국 통계·변형만 덧붙인다(보드·아이템을 덮어쓰지 않는다).
     meta_ids = meta_deck_ids(listed, bucket_data)
     scope_updated = (scope_data.get(mt.GLOBAL_SCOPE) or {}).get("updatedAt")
     decks, deck_for_cluster, unlinked_editorials = [], {}, []
     for cluster in listed:
         cid = cluster["id"]
+        deck, work = build_meta_deck(cluster, comps_info.get(cid) or {}, comp_results.get(cid), ctx, patch_global,
+                                     scope_updated, augment_tiers)
+        if deck is None:
+            warn("metatft 조합 덱 %s: 사전으로 풀리는 대표 유닛이 없어 뺀다" % cid)
+            continue
         if members.get(cid):
-            deck, work, unlinked = build_merged_deck(members[cid], scores, works, ctx)
-            unlinked_editorials.extend(unlinked)
-        else:
-            deck, work = build_meta_deck(cluster, comps_info.get(cid) or {}, comp_results.get(cid), ctx, patch_global,
-                                         scope_updated)
-            if deck is None:
-                warn("metatft 조합 덱 %s: 사전으로 풀리는 대표 유닛이 없어 뺀다" % cid)
-                continue
+            unlinked_editorials.extend(attach_qq_extras(deck, work, members[cid], scores, works, ctx))
         stats = meta_stats[cid]
         # tier: 기본 구간 metatft 등급, 없으면 가장 좋은 구간 등급.
         tier = (stats.get(merge.DEFAULT_BUCKET) or {}).get("grade") or min(
@@ -2468,17 +2605,38 @@ def main(argv=None):
     merged_decks = [d for d in meta_decks if d.get("mergedGroups")]
     merged_ids = {member for d in merged_decks for member in d["mergedGroups"]}
 
-    # 중국 한정 덱: 합쳐지지 않은 lol.qq 그룹·편집 독립 덱 전부. id·등급·보드는 그대로 두고 metatft 정보는 떼어 낸다.
+    # 중국 한정 덱: lol.qq 매칭에 실패한 덱 중 탑덱 CHINA_TOP_N 개만 남긴다(2026-12-17 성주님 지시: "중국덱은 탑덱 몇개만").
+    # 순서는 lol.qq 기본 구간 등급 → adjAvg → 표본 순. 나머지는 목록에서 빼고 collector.merge.chinaDropped 로 남긴다.
+    def china_rank(item):
+        stat = (item.get("stats") or {}).get(merge.DEFAULT_BUCKET) or {}
+        grade = stat.get("grade")
+        adj = stat.get("adjAvg")
+        return (merge.GRADE_ORDER.get(grade, 9) if grade else 9, adj if adj is not None else 9.0,
+                -(stat.get("n") or 0), item.get("id") or "")
+
+    china_all = [d for d in qq_decks if d["id"] not in merged_ids]
+    china_kept = sorted(china_all, key=china_rank)[:CHINA_TOP_N]
+    china_kept_ids = {d["id"] for d in china_kept}
+    china_dropped = [d for d in sorted(china_all, key=china_rank) if d["id"] not in china_kept_ids]
     china_log = []
-    for deck in qq_decks:
-        if deck["id"] in merged_ids:
-            continue
+    for deck in china_kept:
         cluster = best_of[deck["id"]]
         deck["metatft"] = {"similarity": round(scores[deck["id"]], 3), "matchedComp": None,
                            "onlyInChina": compared, "compared": compared}
         decks.append(deck)
         china_log.append({"id": deck["id"], "similarity": round(scores[deck["id"]], 3), "reason": reasons[deck["id"]],
                           "cluster": to_int(cluster["id"]) if cluster else None})
+    china_dropped_ids = []
+    for deck in china_dropped:
+        china_dropped_ids.append(deck["id"])
+        work = works.get(deck["id"]) or {}
+        # 목록에서 뺀 중국 한정 덱의 편집 덱은 앱에서 닿지 않는다 — 편집 덱 수 계산(verify)에 남긴다.
+        for editorial in [work.get("editorial")] + list(work.get("moreEditorials") or []):
+            if editorial:
+                unlinked_editorials.append(editorial["id"])
+    if china_dropped_ids:
+        log("중국 한정 덱은 탑덱 %d개만 싣는다 — 뺀 덱 %d개: %s"
+            % (len(china_kept), len(china_dropped_ids), ", ".join(china_dropped_ids)))
     # 중국 한정 덱 등급은 halfSA(구간마다 대상의 앞 절반 S · 나머지 A). lol.qq 백분위 기준(gradeCuts)은 adjAvg 근거로 남는다.
     china_grades = china_half_grades([d for d in decks if d["kind"] != "meta"], grade_cuts)
 
@@ -2495,27 +2653,34 @@ def main(argv=None):
     for group, _ in plan:
         if group["id"] in got:
             deck = owner[group["id"]]
-            apply_details(deck, works[deck["id"]], got[group["id"]], ctx)
+            if deck["kind"] == "meta":
+                # metatft 조합 덱은 뼈대를 덮지 않는다: lol.qq 상세에서는 증강 성적만 덧붙인다.
+                apply_meta_detail_supplement(deck, got[group["id"]], ctx)
+            else:
+                apply_details(deck, works[deck["id"]], got[group["id"]], ctx)
     with_detail = [d for d in decks if d.get("detailBucket")]
     status["lolqqDetail"] = "ok" if plan and len(with_detail) >= len(plan) / 2.0 else "missing"
 
-    # 실측 배치의 축 해석 검사(설계 §4.6). 편집 덱 최종 좌표와 실측 최빈 칸의 일치율로 y 방향을
-    # 고른다. 2026-09-15 실측: row = y 로 두면 1/164, row = 5 - y 로 뒤집으면 117/164 —
-    # lol.qq 는 y 를 편집 보드와 반대쪽 줄부터 센다. 어느 해석도 40% 에 못 미치면 싣지 않는다.
+    # 실측 배치의 축 해석 검사(설계 §4.6): lol.qq 상세 배치를 받은 중국 한정 덱만 편집 좌표와 비교한다.
+    # metatft 조합 덱의 배치는 metatft positioning 에서 이미 앱 보드 방향(row 1~4 · col 1~7)으로 옮겼다.
     pairs = [(works[d["id"]]["editorial"]["units"], d["positions"])
-             for d in decks if d.get("positions") and works[d["id"]].get("editorial")]
+             for d in decks if d["kind"] != "meta" and d.get("positions") and works[d["id"]].get("editorial")]
     agreement = merge.position_agreement(pairs)
     position_mapping = merge.choose_position_mapping(agreement)
     if position_mapping == "rowFlipped":
         for deck in decks:
+            if deck["kind"] == "meta":
+                continue
             for cells in (deck.get("positions") or {}).values():
                 for cell in cells:
                     cell["row"] = 5 - cell["row"]
     elif position_mapping is None:
-        warn("실측 배치 방향 검사 실패(그대로 %d/%d, 행 뒤집으면 %d/%d) — positions 를 싣지 않는다"
+        warn("실측 배치 방향 검사 실패(그대로 %d/%d, 행 뒤집으면 %d/%d) — lol.qq 배치를 싣지 않는다"
              % (agreement["asIs"][0], agreement["asIs"][1],
                 agreement["rowFlipped"][0], agreement["rowFlipped"][1]))
         for deck in decks:
+            if deck["kind"] == "meta":
+                continue
             deck.pop("positions", None)
     matches, compared_cells = agreement[position_mapping or "asIs"]
     positions_kept = position_mapping is not None
@@ -2681,8 +2846,11 @@ def main(argv=None):
             "lolqqDecks": sorted(d["id"] for d in qq_decks),
             "merged": {d["id"]: d["mergedGroups"] for d in merged_decks},
             "chinaOnly": china_log,
+            # 탑덱 몇 개만 남기고 목록에서 뺀 중국 한정 덱(중국 탑덱 상한 CHINA_TOP_N).
+            "chinaDropped": sorted(china_dropped_ids),
             "dropped": sorted(d["id"] for d in dropped_decks),
         },
+        "augmentTiers": len(augment_tiers),
         "metaBuckets": {key: {"ranks": data.get("ranks"), "boards": data.get("boards"),
                               "filterAdjustment": data.get("filterAdjustment"),
                               "graded": sum(1 for stats in meta_stats.values() if (stats.get(key) or {}).get("grade"))}

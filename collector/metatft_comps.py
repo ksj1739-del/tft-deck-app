@@ -302,6 +302,33 @@ def fetch_patch(fetch_json):
     return patch or None
 
 
+def fetch_augment_tiers(fetch_json, error_cls):
+    """
+    comp_augment_tiers: 클러스터별 프로(가이드) 추천 증강과 등급(S·A). 고정 모집단(필터 없음).
+    metatft.com 은 덱 상세의 'Pro Augments' 격자에 이 값을 보여 준다. results 가 비면 error_cls.
+    반환 {cluster id: [{"id": augment apiName, "tier": "S"|"A"}]}. 없는 클러스터는 키가 없다.
+    """
+    blob = fetch_json(COMPS_BASE + "comp_augment_tiers", timeout=60)
+    results = blob.get("results") or {}
+    if not isinstance(results, dict) or not results:
+        raise error_cls("comp_augment_tiers: results 가 비었다")
+    out = {}
+    for cid, row in results.items():
+        if not isinstance(row, dict):
+            continue
+        augments = []
+        for item in row.get("augments") or []:
+            aid = str((item or {}).get("id") or "").strip()
+            if not aid:
+                continue
+            augments.append({"id": aid, "tier": str(item.get("tier") or "").upper()})
+        if augments:
+            out[str(cid)] = augments
+    if not out:
+        raise error_cls("comp_augment_tiers: 증강이 있는 클러스터가 없다")
+    return out
+
+
 # ----------------------------------------------------------------------------
 # 가공
 # ----------------------------------------------------------------------------
@@ -359,17 +386,103 @@ def difficulty_ko(value):
 
 
 def final_levels(results):
+    """
+    comp_details final_levels -> [{level, share, avg}]. avg 는 그 레벨에서 끝난 판의 평균 등수(원본에 있을 때만).
+    share 는 1% 이상만 싣는다. global.finalLevels 와 조합 덱의 levelDist(레벨 분포)에 같은 값을 쓴다.
+    """
     rows = []
     for row in results.get("final_levels") or []:
         level, count = _int(row.get("level")), _int(row.get("count"), 0)
         if level is not None and count > 0:
-            rows.append((level, count))
-    total = float(sum(c for _, c in rows))
+            rows.append((level, count, _float(row.get("avg"))))
+    total = float(sum(c for _, c, _ in rows))
     if not total:
         return []
-    out = [{"level": level, "share": round(count / total, 3)}
-           for level, count in sorted(rows) if count / total >= FINAL_LEVEL_MIN_SHARE]
+    out = []
+    for level, count, avg in sorted(rows):
+        if count / total < FINAL_LEVEL_MIN_SHARE:
+            continue
+        entry = {"level": level, "share": round(count / total, 3)}
+        if avg is not None:
+            entry["avg"] = round(avg, 2)
+        out.append(entry)
     return out
+
+
+# metatft positioning cell('cell_1'~'cell_28') -> 앱 보드(row 1~4 · col 1~7).
+# 사이트는 28칸을 7칸씩 4줄로 그린다: cell_1~7 이 맨 아랫줄(뒷줄, 원거리 캐리 자리), cell_22~28 이 맨 윗줄(앞줄, 탱커 자리).
+# 앱 HexBoard 도 row 1 이 맨 윗줄, row 4 가 맨 아랫줄이고 짝수 줄이 반 칸 오른쪽으로 밀린다 — 사이트 육각 배치와 같은 방향이다.
+POSITION_MIN_SHARE = 0.01
+
+
+def board_cell(cell):
+    """'cell_17' -> (row, col). 범위 밖이거나 형식이 다르면 None."""
+    text = str(cell or "").strip()
+    if not text.startswith("cell_"):
+        return None
+    num = _int(text.split("_", 1)[1])
+    if num is None or not 1 <= num <= 28:
+        return None
+    return 4 - (num - 1) // 7, (num - 1) % 7 + 1
+
+
+def metatft_positions(results, limit=3):
+    """
+    comp_details positioning.units -> {유닛: [{"row", "col", "use"}]} 사용률 상위 limit 칸.
+    use 는 그 유닛을 아는 판 가운데 그 칸에 놓은 비율(0~1)이다. 승률은 원본에 없어 싣지 않는다.
+    """
+    positioning = (results or {}).get("positioning") or {}
+    out = {}
+    for unit, block in (positioning.get("units") or {}).items():
+        cells = []
+        total = 0
+        for entry in (block or {}).get("positions") or []:
+            count = _int(entry.get("count"), 0)
+            cell = board_cell(entry.get("cell"))
+            if count <= 0 or cell is None:
+                continue
+            cells.append((cell[0], cell[1], count))
+            total += count
+        if total <= 0:
+            continue
+        cells.sort(key=lambda row: (-row[2], row[0], row[1]))
+        picked = []
+        for row, col, count in cells:
+            share = count / float(total)
+            if share < POSITION_MIN_SHARE and picked:
+                continue
+            picked.append({"row": row, "col": col, "use": round(share, 3)})
+            if len(picked) >= limit:
+                break
+        if picked:
+            out[str(unit)] = picked
+    return out
+
+
+def metatft_item_wearers(results, item_limit=12, wearer_limit=3):
+    """
+    comp_details itemNames -> [{item, count, avg, wearers: [{unit, n, avg}]}] 아이템 사용 상위 item_limit 개.
+    착용자는 그 아이템을 든 판이 많은 순 상위 wearer_limit 명이다.
+    """
+    rows = []
+    for row in (results or {}).get("itemNames") or []:
+        item = str((row or {}).get("itemNames") or "").strip()
+        if not item:
+            continue
+        wearers = []
+        for entry in sorted(row.get("units") or [], key=lambda r: -(_int(r.get("count"), 0))):
+            unit = str(entry.get("units") or "").strip()
+            count = _int(entry.get("count"), 0)
+            if not unit or count <= 0:
+                continue
+            wearers.append({"unit": unit, "n": count, "avg": round(_float(entry.get("avg"), 0.0), 2)})
+            if len(wearers) >= wearer_limit:
+                break
+        if wearers:
+            rows.append({"item": item, "count": _int(row.get("count"), 0),
+                         "avg": round(_float(row.get("avg"), 0.0), 2), "wearers": wearers})
+    rows.sort(key=lambda r: -(r.get("count") or 0))
+    return rows[:item_limit]
 
 
 def counters(results, own_cluster, deck_for_cluster, names=None):
