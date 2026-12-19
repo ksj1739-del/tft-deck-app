@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "3b990eeca69053a7",
+  "contentHash": "05d9e7cf34f6846c",
   "deckCount": 71,
   "dictionarySource": {
     "names": "metatft",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 27,
-  "generatedAt": "2026-12-17T23:19:10Z",
+  "editorialCount": 23,
+  "generatedAt": "2026-12-19T22:44:28Z",
   "globalOnlyCount": 0,
   "metaCompCount": 68,
   "metatftClusterId": 431,
@@ -16,7 +16,7 @@
   "patch": "16.24",
   "patchGlobal": "19.2",
   "qqBuild": "16.24.8485056",
-  "qqPatchStart": "2026-12-16T08:00:00+08:00",
+  "qqPatchStart": "2026-12-17T17:00:00+08:00",
   "schemaVersion": 2,
   "set": "s19",
   "setNumber": 19,
@@ -40,10 +40,9 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-17",
+  "statDate": "2026-12-19",
   "teamCodeCount": 71,
   "untranslatedIds": [
-    "DA_BundleOShroomsGold",
     "DA_GainGoldPlus"
   ]
 }
