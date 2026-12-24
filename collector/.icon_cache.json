@@ -5005,18 +5005,18 @@
  },
  "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_feelingluckyplus.png": {
   "enc": "webp-q80-m6",
-  "etag": "\"6b07dc9e-9246\"",
+  "etag": "\"6b2b9bdf-9246\"",
   "file": "72d4f61b4106.webp",
-  "lastModified": "Thu, 26 Nov 2026 07:15:42 GMT",
+  "lastModified": "Wed, 23 Dec 2026 10:01:03 GMT",
   "px": 64,
   "sha1": "e7d6e02375d72bf942cf683a46dec2d57310204b",
   "srcSha1": "3914b6a7509cfb5fe8d5b85bd964b9639a42f54c"
  },
  "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_gaingoldplus.png": {
   "enc": "webp-q80-m6",
-  "etag": "\"6b07dc9b-77b0\"",
+  "etag": "\"6b2b9bda-77b0\"",
   "file": "99fb7fac9c35.webp",
-  "lastModified": "Thu, 26 Nov 2026 07:15:39 GMT",
+  "lastModified": "Wed, 23 Dec 2026 10:00:58 GMT",
   "px": 64,
   "sha1": "235f22863da5ae4baf2420d31767bf2d873c47e3",
   "srcSha1": "8065aaf691fb8b62a7d52349295d554df81814cd"
@@ -5041,9 +5041,9 @@
  },
  "https://game.gtimg.cn/images/lol/act/img/tft/hex/da_knowledgedownloadii.png": {
   "enc": "webp-q80-m6",
-  "etag": "\"6b07dc9e-8bbe\"",
+  "etag": "\"6b2b9bde-8bbe\"",
   "file": "e3f5432668f5.webp",
-  "lastModified": "Thu, 26 Nov 2026 07:15:42 GMT",
+  "lastModified": "Wed, 23 Dec 2026 10:01:02 GMT",
   "px": 64,
   "sha1": "db3804b441ccee5253f6819142422c0f71ffda62",
   "srcSha1": "21a7c238a682cffdb93296091256dfe6a7d22f20"
