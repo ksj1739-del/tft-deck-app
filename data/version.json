@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "9aa96d030f5a4f12",
+  "contentHash": "ec3a15b4e17c3284",
   "deckCount": 71,
   "dictionarySource": {
     "names": "metatft",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 24,
-  "generatedAt": "2026-12-23T23:55:53Z",
+  "editorialCount": 23,
+  "generatedAt": "2026-12-24T23:53:01Z",
   "globalOnlyCount": 0,
   "metaCompCount": 68,
   "metatftClusterId": 431,
@@ -40,10 +40,10 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-23",
+  "statDate": "2026-12-24",
   "teamCodeCount": 71,
   "untranslatedIds": [
-    "DA_GainGoldPlus",
-    "DA_StrangeDuetIII"
+    "DA_BlindBoxIIPlus",
+    "DA_GainGoldPlus"
   ]
 }
