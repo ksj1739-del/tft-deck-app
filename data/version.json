@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "524e01f9bcfd8efa",
+  "contentHash": "d79731746cca1561",
   "deckCount": 70,
   "dictionarySource": {
     "names": "metatft",
     "teamPlanner": "metatft"
   },
   "editorialCount": 24,
-  "generatedAt": "2026-12-25T23:40:18Z",
+  "generatedAt": "2026-12-26T23:21:47Z",
   "globalOnlyCount": 0,
   "metaCompCount": 67,
   "metatftClusterId": 431,
