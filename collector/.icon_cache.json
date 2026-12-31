@@ -876,6 +876,15 @@
   "sha1": "45a413065db30ac288d72a2e05bd5d6f1fedad43",
   "srcSha1": "7c8cbe640aeddd6d693493eb94bc5b22e3970ef2"
  },
+ "tft/plugins/gamefeatures/augment_shared/content/fourcing/t_augmenticon_fourcing.png": {
+  "enc": "webp-q80-m6",
+  "etag": "\"6a9ada74-6f20\"",
+  "file": "1a492adb2ba5.webp",
+  "lastModified": "Fri, 04 Sep 2026 14:49:24 GMT",
+  "px": 64,
+  "sha1": "bfb3b6658db7221b7192fa04f3092b1faeccd3ae",
+  "srcSha1": "61d83e0bb70bd1ba73f0bebc0e501d7e5f8b6eb6"
+ },
  "tft/plugins/gamefeatures/augment_shared/content/fourfourtime/t_augmenticon_4_4_time.png": {
   "enc": "webp-q80-m6",
   "etag": "\"6b0aae3d-a344\"",

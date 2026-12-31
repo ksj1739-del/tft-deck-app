@@ -1,6 +1,6 @@
 {
- "bytes": 824752,
- "count": 537,
+ "bytes": 826065,
+ "count": 538,
  "files": {
   "assets/maps/tft/icons/augments/hexcore/bronzeforlife_ii.png": "94bcafe7a6a1.webp",
   "assets/maps/tft/icons/augments/hexcore/bronzeforlife_iii.png": "2ce3b0340f21.webp",
@@ -100,6 +100,7 @@
   "tft/plugins/gamefeatures/augment_shared/content/fighterflight/t_augmenticon_fighterflight.png": "d804c8ce8329.webp",
   "tft/plugins/gamefeatures/augment_shared/content/findyourcenter/t_augmenticon_findyourcenter_silver.png": "5df61d30ee32.webp",
   "tft/plugins/gamefeatures/augment_shared/content/focusedfire/t_augmenticon_focusedfire.png": "1155dbbde36f.webp",
+  "tft/plugins/gamefeatures/augment_shared/content/fourcing/t_augmenticon_fourcing.png": "1a492adb2ba5.webp",
   "tft/plugins/gamefeatures/augment_shared/content/fourfourtime/t_augmenticon_4_4_time.png": "75784ef21e2d.webp",
   "tft/plugins/gamefeatures/augment_shared/content/fourfourtime/threefourtime/t_augmenticon_3_4_time.png": "03924da20c77.webp",
   "tft/plugins/gamefeatures/augment_shared/content/frontlinefoundation/t_augmenticon_frontlinefoundation.png": "f50d5103584b.webp",
@@ -540,8 +541,8 @@
   "tft/plugins/gamefeatures/ui_shared/content/textures/icons/set19/t_traiticon_19_beachpop.png": "e3226aee051a.webp",
   "tft/plugins/gamefeatures/ui_shared/content/textures/icons/set19/t_traiticon_19_ionicspark.png": "617ffd0c463a.webp"
  },
- "generatedAt": "2026-12-30T01:21:14Z",
- "hash": "2eee91e4ef01374b157fe484453c75954802225c",
+ "generatedAt": "2026-12-31T01:04:05Z",
+ "hash": "907802e420f1a52d61de9693e03ba3d39e8d7d29",
  "schemaVersion": 1,
  "zip": "icons.zip"
 }

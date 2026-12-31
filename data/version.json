@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "a13e15d06e7f030a",
+  "contentHash": "cc42fff93ecbe12c",
   "deckCount": 66,
   "dictionarySource": {
     "names": "cdragon",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 25,
-  "generatedAt": "2026-12-30T01:09:57Z",
+  "editorialCount": 26,
+  "generatedAt": "2026-12-31T00:51:57Z",
   "globalOnlyCount": 0,
   "metaCompCount": 63,
   "metatftClusterId": 432,
@@ -40,13 +40,13 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-30",
+  "statDate": "2026-12-31",
   "teamCodeCount": 66,
   "untranslatedIds": [
     "DA_19_RareCollection",
-    "DA_BlindBoxIIPlus",
     "DA_GainGoldPlus",
     "DA_KnowledgeDownloadI",
+    "DA_KnowledgeDownloadII",
     "DA_RanduinsOmenAugment"
   ]
 }
