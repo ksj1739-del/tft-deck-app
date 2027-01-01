@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "cc42fff93ecbe12c",
+  "contentHash": "5bb314da2240496d",
   "deckCount": 66,
   "dictionarySource": {
     "names": "cdragon",
     "teamPlanner": "metatft"
   },
   "editorialCount": 26,
-  "generatedAt": "2026-12-31T00:51:57Z",
+  "generatedAt": "2027-01-01T01:10:08Z",
   "globalOnlyCount": 0,
   "metaCompCount": 63,
   "metatftClusterId": 432,
@@ -15,7 +15,7 @@
   "onlyInChinaCount": 3,
   "patch": "19.2",
   "patchGlobal": "19.2",
-  "qqBuild": "19.2.6179554",
+  "qqBuild": "19.2.6202275",
   "qqPatchStart": "2026-12-16T07:00:00+08:00",
   "schemaVersion": 2,
   "set": "s19",
