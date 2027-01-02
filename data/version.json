@@ -1,13 +1,13 @@
 {
   "assetBase": "https://raw.communitydragon.org/latest/game/",
-  "contentHash": "5bb314da2240496d",
+  "contentHash": "e90250c504d46ccd",
   "deckCount": 66,
   "dictionarySource": {
     "names": "cdragon",
     "teamPlanner": "metatft"
   },
-  "editorialCount": 26,
-  "generatedAt": "2027-01-01T01:10:08Z",
+  "editorialCount": 24,
+  "generatedAt": "2027-01-02T01:02:50Z",
   "globalOnlyCount": 0,
   "metaCompCount": 63,
   "metatftClusterId": 432,
@@ -40,10 +40,12 @@
     "namesKo": "ok",
     "teamPlanner": "ok"
   },
-  "statDate": "2026-12-31",
+  "statDate": "2027-01-02",
   "teamCodeCount": 66,
   "untranslatedIds": [
     "DA_19_RareCollection",
+    "DA_BlindBoxIIPlus",
+    "DA_BundleOShroomsSilver",
     "DA_GainGoldPlus",
     "DA_KnowledgeDownloadI",
     "DA_KnowledgeDownloadII",

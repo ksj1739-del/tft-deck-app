@@ -1,12 +1,12 @@
 {
-  "contentHash": "ae346972d9800567",
+  "contentHash": "04585ccfdd7422ef",
   "files": {
-    "augments": "8826d9e09f0614bc",
-    "champions": "8ea862a81d0e34dd",
-    "items": "e3784c19f0895447",
-    "traits": "f1a2716ab74010e8"
+    "augments": "1c926b896a520eda",
+    "champions": "9db0379f8aa811c0",
+    "items": "2b0ff1b41415514b",
+    "traits": "734753fbb6469d6c"
   },
-  "generatedAt": "2027-01-01T01:14:34Z",
+  "generatedAt": "2027-01-02T01:08:20Z",
   "patch": "19.2",
   "patchGlobal": "19.2b",
   "qqBuild": "19.2.6202275",
@@ -17,11 +17,11 @@
     "augmentsTiers": "ok",
     "decksJson": "ok",
     "lolqqDatasearch": "ok",
-    "lolqqStatic": "missing",
+    "lolqqStatic": "ok",
     "metatftDetail": "ok",
     "metatftLookup": "ok",
     "metatftStats": "ok",
     "namesKo": "ok"
   },
-  "statDate": "2026-12-31"
+  "statDate": "2027-01-01"
 }
